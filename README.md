@@ -11,7 +11,7 @@ No cloud services, no accounts, no analytics, and it binds strictly to `127.0.0.
 
 2. **Start the app**
    - Double-click **`run.bat`** in this folder.
-   - On the first run, it will automatically create a `.venv` folder, install the required Python packages, and open `http://localhost:8000` in your web browser.
+   - On the first run, it will automatically create a `.venv` folder, install the required Python packages, and open `http://localhost:8000` in Microsoft Edge.
    - Next time you double-click `run.bat`, it will start immediately.
 
 3. **Optional PIN / Password Lock**
@@ -40,10 +40,12 @@ No cloud services, no accounts, no analytics, and it binds strictly to `127.0.0.
 ## Installing `ffmpeg` (Recommended for Video Downloads)
 
 `ffmpeg` is used to merge high-resolution video and audio streams into `.mp4`.
+For a portable setup, put ffmpeg.exe and ffprobe.exe in tools/ffmpeg/bin/ inside the project folder. Audio-only saves use FFmpeg to extract the audio track when needed.
+
 1. Open **Command Prompt** or **PowerShell** on Windows.
 2. Run:
    ```
-   winget install ffmpeg
+   winget install --id Gyan.FFmpeg --exact
    ```
 3. Close and re-open `run.bat` so it picks up `ffmpeg` from PATH.
    *(Manual alternative: download a Windows build from [ffmpeg.org](https://ffmpeg.org/download.html), unzip it, and add its `bin` folder to your Windows `PATH`.)*
@@ -60,6 +62,6 @@ The `/extension` folder contains a private Manifest V3 extension that lets you s
    - **Brave**: go to `brave://extensions`
 3. Turn on **Developer mode** (toggle in the top-right or left corner).
 4. Click **Load unpacked** and select the **`extension`** folder inside this project.
-5. Pin **Link Notes** to your toolbar, click its icon → **Settings** (top-right of the popup), and paste your **API Token** → **Save Settings**.
-
-*(Firefox note: Firefox supports Manifest V3 via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on...** by selecting `extension/manifest.json`, though temporary add-ons unload when Firefox restarts.)*
+5. Pin **Link Notes**. Right-click the icon, open **Extension options**, paste the library API token and save. Existing settings carry over when you reload the unpacked extension.
+6. Click the icon on a video page for **Quick Save**. The badge shows a check mark on success. Hover over a warning badge for details. If the page has no usable thumbnail, the extension captures the visible part of the source tab.
+7. Right-click the icon and choose **Edit before saving…** to change fields, save and download, or collect video links on the page. Quick Save pauses for exact matches, suspected duplicates and items in Trash. Use the editor to decide what to keep.

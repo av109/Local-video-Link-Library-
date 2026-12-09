@@ -59,9 +59,23 @@
             {% for p in video.performers %}
             <a href="/performers/{{ p.id }}" class="chip chip-performer">{{ p.name }}</a>
             {% endfor %}
-            {% for t in video.tags %}
+            {% set compact = pagination_base == "/" or request.headers.get("X-Library-Cards") == "compact" %}
+            {% for t in (video.tags[:2] if compact else video.tags) %}
             <a href="/tags/{{ t.id }}" class="chip chip-tag">#{{ t.name }}</a>
             {% endfor %}
+            {% if compact and video.tags|length > 2 %}
+            <details class="extra-tags">
+                <summary class="chip">
+                    <span class="more-tags">{{ video.tags|length - 2 }} more {{ "tag" if video.tags|length == 3 else "tags" }}</span>
+                    <span class="less-tags">Show fewer tags</span>
+                </summary>
+                <div class="chip-row">
+                    {% for t in video.tags[2:] %}
+                    <a href="/tags/{{ t.id }}" class="chip chip-tag">#{{ t.name }}</a>
+                    {% endfor %}
+                </div>
+            </details>
+            {% endif %}
         </div>
         {% endif %}
     </div>

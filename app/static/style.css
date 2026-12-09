@@ -825,3 +825,10 @@ body.select-mode .fav-badge {
         grid-template-columns: 1fr;
     }
 }
+
+.extra-tags summary { cursor: pointer; }
+.extra-tags .less-tags,
+.extra-tags[open] .more-tags { display: none; }
+.extra-tags[open] .less-tags { display: inline; }
+.extra-tags[open] { flex-basis: 100%; }
+.extra-tags .chip-row { margin-top: .35rem; }

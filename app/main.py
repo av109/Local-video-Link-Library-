@@ -73,7 +73,8 @@ from app.link_checker import (
 from app.models import (
     backup_database,
     bulk_update_videos,
-    create_video,
+    BookmarkExists,
+    save_bookmark,
     db_session,
     delete_named_item,
     empty_trash,
@@ -454,7 +455,7 @@ async def add_save(
 
     with db_session() as conn:
         existing = get_video_by_url(conn, normalized)
-    if existing:
+    def duplicate_error(existing):
         if existing.get("deleted_at"):
             return _render_error(
                 f'This video URL is currently in your Trash ("{existing["title"]}"). Restore it from Trash instead.',
@@ -464,6 +465,9 @@ async def add_save(
             f"This video URL is already in your library as \"{existing['title']}\".",
             dup_video=existing,
         )
+
+    if existing:
+        return duplicate_error(existing)
 
     # Save uploaded image first; otherwise download thumbnail_url locally
     thumb_filename = ""
@@ -477,9 +481,8 @@ async def add_save(
     performer_list = parse_comma_list(performers)
     tag_list = parse_comma_list(tags)
 
-    with db_session() as conn:
-        create_video(
-            conn,
+    try:
+        save_bookmark(
             url=normalized,
             title=title or normalized,
             thumbnail_path=thumb_filename,
@@ -489,6 +492,8 @@ async def add_save(
             performers=performer_list,
             tags=tag_list,
         )
+    except BookmarkExists as exc:
+        return duplicate_error(exc.video)
 
     return RedirectResponse(url="/?added=1", status_code=303)
 
@@ -670,9 +675,6 @@ async def tag_delete(tag_id: int):
     return RedirectResponse(url="/tags?msg=Tag+deleted.", status_code=303)
 
 
-# --- Phase 3: Watch Tracking, Toggles, Edit, Delete, Favorites & Watch Later ---
-
-
 @app.get("/go/{video_id}")
 async def go_to_video(video_id: int):
     """Increment watch_count, mark watched, update last_watched, and redirect to original URL."""
@@ -837,9 +839,6 @@ async def video_delete(request: Request, video_id: int):
     return RedirectResponse(url="/", status_code=303)
 
 
-# --- Phase 2 (Update): Bulk Add, Bulk Edit/Remove, and Trash ---
-
-
 @app.get("/bulk-add", response_class=HTMLResponse)
 async def bulk_add_page(request: Request):
     """Render the Bulk Add page."""
@@ -956,7 +955,7 @@ async def videos_bulk_action(
             target_ids = list(dict.fromkeys(video_ids))
 
         if action == "delete" and delete_local_file == "1" and target_ids:
-            # Remove downloaded local video files if local_path column exists (Phase 5)
+            # Remove downloaded local video files if local_path column exists
             cols = {
                 r["name"] for r in conn.execute("PRAGMA table_info(videos)").fetchall()
             }
@@ -1064,9 +1063,6 @@ async def favorites_page(request: Request, page: int = Query(1, ge=1)):
     )
 
 
-# --- Phase 4: Bookmarklet & Backup / Export / Import ---
-
-
 @app.get("/bookmarklet", response_class=HTMLResponse)
 async def bookmarklet_page(request: Request):
     """Show the draggable browser bookmarklet."""
@@ -1301,9 +1297,6 @@ async def import_backup(file: UploadFile = File(...)):
         )
 
 
-# --- Phase 3 (Update): Duplicate Detection & Merge ---
-
-
 @app.get("/duplicates", response_class=HTMLResponse)
 async def duplicates_page(request: Request, msg: str = ""):
     """Scan library for likely duplicate pairs and show side-by-side comparison."""
@@ -1335,9 +1328,6 @@ async def duplicates_ignore(id_a: int = Form(...), id_b: int = Form(...)):
     with db_session() as conn:
         ignore_duplicate_pair(conn, id_a, id_b)
     return RedirectResponse(url="/duplicates?msg=Pair+marked+as+not+a+duplicate.", status_code=303)
-
-
-# --- Phase 4 (Update): Dead Link Checker ---
 
 
 @app.get("/dead-links", response_class=HTMLResponse)
@@ -1403,9 +1393,6 @@ async def video_mark_ok(request: Request, video_id: int):
             context={"video": video},
         )
     return RedirectResponse(url=request.headers.get("referer") or "/dead-links", status_code=303)
-
-
-# --- Phase 5 (Update): Video Downloader & HTML5 Range Player ---
 
 
 @app.get("/videos/{video_id}/formats", response_class=HTMLResponse)
@@ -1600,9 +1587,6 @@ async def video_stream(request: Request, video_id: int):
     return StreamingResponse(_iter_file(), status_code=206, media_type=content_type, headers=headers)
 
 
-# --- Phase 6 (Update): Settings & Browser Extension API ---
-
-
 @app.get("/settings", response_class=HTMLResponse)
 async def settings_page(request: Request, msg: str = ""):
     """Render Settings page for download folder, quality, link schedule, trash retention, API token."""
@@ -1669,6 +1653,7 @@ async def api_check_url(url: str = Query(""), title: str = Query("")):
 @app.post("/api/add")
 async def api_add_video(payload: dict = Body(...)):
     """Save a video from the browser extension (protected by X-API-Token)."""
+    quick = payload.get("quick_save") is True
     raw_url = str(payload.get("url") or "").strip()
     normalized = normalize_url(raw_url)
     if not normalized:
@@ -1676,7 +1661,7 @@ async def api_add_video(payload: dict = Body(...)):
 
     with db_session() as conn:
         existing = get_video_by_url(conn, normalized)
-        if existing and not existing.get("deleted_at"):
+        if existing and (quick or not existing.get("deleted_at")):
             raise HTTPException(
                 status_code=409,
                 detail=f'Already in library as "{existing["title"]}".',
@@ -1687,7 +1672,7 @@ async def api_add_video(payload: dict = Body(...)):
     duration = str(payload.get("duration") or "").strip()
 
     # Fallback to server-side metadata fetch if the page didn't expose a thumbnail
-    if not thumb_url and not thumb_data_url:
+    if not quick and not thumb_url and not thumb_data_url:
         meta = await run_in_threadpool(fetch_metadata, normalized)
         if meta.get("thumbnail_url"):
             thumb_url = meta["thumbnail_url"]
@@ -1705,6 +1690,9 @@ async def api_add_video(payload: dict = Body(...)):
     elif thumb_url:
         thumb_filename = await run_in_threadpool(download_thumbnail, thumb_url, normalized)
 
+    if quick and thumb_url and not thumb_filename and not thumb_data_url:
+        return JSONResponse({"needs_capture": True}, status_code=422)
+
     performers = parse_comma_list(str(payload.get("performers") or ""))
     tags = parse_comma_list(str(payload.get("tags") or ""))
     title = str(payload.get("title") or "").strip() or normalized
@@ -1715,44 +1703,19 @@ async def api_add_video(payload: dict = Body(...)):
         rating = 0
     favorite = 1 if payload.get("favorite") else 0
 
-    with db_session() as conn:
-        if existing and existing.get("deleted_at"):
-            # Restore trashed video and update its metadata
-            vid = int(existing["id"])
-            conn.execute("UPDATE videos SET deleted_at = NULL WHERE id = ?", (vid,))
-            update_video(
-                conn,
-                vid,
-                url=normalized,
-                title=title,
-                thumbnail_path=thumb_filename or str(existing.get("thumbnail_path") or ""),
-                duration=duration or str(existing.get("duration") or ""),
-                rating=rating,
-                notes=notes,
-                favorite=bool(favorite),
-                watched=bool(existing.get("watched")),
-                performers=performers,
-                tags=tags,
-            )
-        else:
-            vid = create_video(
-                conn,
-                url=normalized,
-                title=title,
-                thumbnail_path=thumb_filename,
-                duration=duration,
-                rating=rating,
-                notes=notes,
-                performers=performers,
-                tags=tags,
-            )
-            if favorite:
-                conn.execute("UPDATE videos SET favorite = 1 WHERE id = ?", (vid,))
+    try:
+        vid = save_bookmark(
+            url=normalized, title=title, thumbnail_path=thumb_filename, duration=duration,
+            rating=rating, notes=notes, favorite=bool(favorite), performers=performers,
+            tags=tags, restore_trashed=not quick,
+        )
+    except BookmarkExists as exc:
+        raise HTTPException(status_code=409, detail=f'Already in library as "{exc.video["title"]}".') from exc
 
     if payload.get("download"):
         start_download(vid, quality=load_config().get("default_quality", "best"), remember_default=False)
 
-    return JSONResponse({"ok": True, "id": vid})
+    return JSONResponse({"ok": True, "id": vid, "has_thumbnail": bool(thumb_filename)})
 
 
 @app.post("/api/bulk-add")
@@ -1795,711 +1758,6 @@ async def watch_later_page(request: Request, page: int = Query(1, ge=1)):
     return templates.TemplateResponse(
         request=request, name="collection_view.html", context=context
     )
-
-
-# --- Phase 4: Bookmarklet & Backup / Export / Import ---
-
-
-@app.get("/bookmarklet", response_class=HTMLResponse)
-async def bookmarklet_page(request: Request):
-    """Show the draggable browser bookmarklet."""
-    cfg = load_config()
-    base_url = f"http://localhost:{cfg['port']}"
-    return templates.TemplateResponse(
-        request=request,
-        name="bookmarklet.html",
-        context={
-            "base_url": base_url,
-            "has_lock": bool(cfg["pin_or_password"]),
-        },
-    )
-
-
-@app.get("/backup", response_class=HTMLResponse)
-async def backup_page(request: Request, msg: str = "", err: str = ""):
-    """Show export/backup and import options."""
-    with db_session() as conn:
-        video_count = int(conn.execute("SELECT COUNT(*) FROM videos").fetchone()[0])
-        unoptimized_thumbs = int(
-            conn.execute(
-                "SELECT COUNT(*) FROM videos WHERE thumbnail_path != '' AND LOWER(thumbnail_path) NOT LIKE '%.webp'"
-            ).fetchone()[0]
-        )
-    thumb_count = sum(1 for p in THUMBS_DIR.iterdir() if p.is_file()) if THUMBS_DIR.exists() else 0
-
-    return templates.TemplateResponse(
-        request=request,
-        name="backup.html",
-        context={
-            "video_count": video_count,
-            "thumb_count": thumb_count,
-            "unoptimized_thumbs": unoptimized_thumbs,
-            "msg": msg,
-            "err": err,
-            "has_lock": bool(load_config()["pin_or_password"]),
-        },
-    )
-
-
-@app.post("/backup/optimize-thumbnails")
-async def optimize_existing_thumbnails():
-    """Convert all existing non-WebP thumbnails to WebP and update DB paths."""
-    backup_database("pre-webp")
-    converted = 0
-    failed = 0
-    bytes_saved = 0
-
-    with db_session() as conn:
-        rows = conn.execute(
-            "SELECT id, thumbnail_path FROM videos WHERE thumbnail_path != '' AND LOWER(thumbnail_path) NOT LIKE '%.webp'"
-        ).fetchall()
-        for row in rows:
-            res = convert_existing_thumbnail(str(row["thumbnail_path"]))
-            if res:
-                new_name, saved = res
-                conn.execute(
-                    "UPDATE videos SET thumbnail_path = ? WHERE id = ?",
-                    (new_name, int(row["id"])),
-                )
-                converted += 1
-                bytes_saved += saved
-            else:
-                failed += 1
-
-    kb_saved = round(bytes_saved / 1024, 1)
-    msg = f"Optimized {converted} thumbnail(s) to WebP (saved {kb_saved} KB)."
-    if failed:
-        msg += f" {failed} could not be converted and were kept as-is."
-    return RedirectResponse(url=f"/backup?msg={quote_plus(msg)}", status_code=303)
-
-
-@app.get("/backup/export.zip")
-async def export_zip():
-    """Download data/library.db and data/thumbs/ as a single zip archive."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        if DB_PATH.exists():
-            zf.write(DB_PATH, arcname="library.db")
-        if THUMBS_DIR.exists():
-            for thumb_file in THUMBS_DIR.iterdir():
-                if thumb_file.is_file():
-                    zf.write(thumb_file, arcname=f"thumbs/{thumb_file.name}")
-
-    filename = f"video-library-backup-{date.today().isoformat()}.zip"
-    return Response(
-        content=buf.getvalue(),
-        media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@app.get("/backup/export.json")
-async def export_json():
-    """Export all videos and metadata as a JSON file."""
-    with db_session() as conn:
-        videos = export_all_videos(conn)
-    payload = json.dumps({"videos": videos}, indent=2, ensure_ascii=False)
-    filename = f"video-library-{date.today().isoformat()}.json"
-    return Response(
-        content=payload.encode("utf-8"),
-        media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@app.get("/backup/export.csv")
-async def export_csv():
-    """Export all videos and metadata as a CSV file."""
-    with db_session() as conn:
-        videos = export_all_videos(conn)
-
-    output = io.StringIO()
-    fieldnames = [
-        "url",
-        "title",
-        "site",
-        "duration",
-        "rating",
-        "favorite",
-        "watched",
-        "watch_count",
-        "performers",
-        "tags",
-        "notes",
-        "date_added",
-        "last_watched",
-        "thumbnail_path",
-    ]
-    writer = csv.DictWriter(output, fieldnames=fieldnames)
-    writer.writeheader()
-    for v in videos:
-        writer.writerow(
-            {
-                "url": v["url"],
-                "title": v["title"],
-                "site": v["site"],
-                "duration": v["duration"],
-                "rating": v["rating"],
-                "favorite": v["favorite"],
-                "watched": v["watched"],
-                "watch_count": v["watch_count"],
-                "performers": ", ".join(v["performers"]),
-                "tags": ", ".join(v["tags"]),
-                "notes": v["notes"],
-                "date_added": v["date_added"],
-                "last_watched": v["last_watched"] or "",
-                "thumbnail_path": v["thumbnail_path"],
-            }
-        )
-
-    filename = f"video-library-{date.today().isoformat()}.csv"
-    return Response(
-        content=output.getvalue().encode("utf-8-sig"),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
-    )
-
-
-@app.post("/backup/import")
-async def import_backup(file: UploadFile = File(...)):
-    """Import videos from a JSON, CSV, or ZIP backup file."""
-    if not file or not file.filename:
-        return RedirectResponse(url="/backup?err=Please+choose+a+file+to+import.", status_code=303)
-
-    filename = file.filename.lower()
-    raw_bytes = await file.read()
-    if not raw_bytes:
-        return RedirectResponse(url="/backup?err=Uploaded+file+is+empty.", status_code=303)
-
-    try:
-        if filename.endswith(".json"):
-            data = json.loads(raw_bytes.decode("utf-8"))
-            records = data.get("videos", []) if isinstance(data, dict) else data
-            if not isinstance(records, list):
-                raise ValueError("JSON must be a list of videos or {\"videos\": [...]}.")
-            with db_session() as conn:
-                imported, skipped = import_video_records(conn, records)
-
-        elif filename.endswith(".csv"):
-            text = raw_bytes.decode("utf-8-sig")
-            reader = csv.DictReader(io.StringIO(text))
-            records = list(reader)
-            with db_session() as conn:
-                imported, skipped = import_video_records(conn, records)
-
-        elif filename.endswith(".zip"):
-            ensure_directories()
-            imported = 0
-            skipped = 0
-            with zipfile.ZipFile(io.BytesIO(raw_bytes), "r") as zf:
-                # Copy any missing thumbnails safely (flatten to filename)
-                for member in zf.infolist():
-                    if member.is_dir():
-                        continue
-                    if member.filename.startswith("thumbs/"):
-                        safe_name = Path(member.filename).name
-                        if safe_name:
-                            dest = THUMBS_DIR / safe_name
-                            if not dest.exists():
-                                dest.write_bytes(zf.read(member.filename))
-
-                if "library.db" in zf.namelist():
-                    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as tmp:
-                        tmp.write(zf.read("library.db"))
-                        tmp_path = Path(tmp.name)
-                    try:
-                        src_conn = sqlite3.connect(tmp_path)
-                        src_conn.row_factory = sqlite3.Row
-                        records = export_all_videos(src_conn)
-                        src_conn.close()
-                    finally:
-                        tmp_path.unlink(missing_ok=True)
-
-                    with db_session() as conn:
-                        imported, skipped = import_video_records(conn, records)
-                else:
-                    raise ValueError("Zip backup does not contain library.db.")
-        else:
-            return RedirectResponse(
-                url="/backup?err=Unsupported+file+type.+Use+.json,+.csv,+or+.zip.",
-                status_code=303,
-            )
-
-        msg = f"Imported {imported} video(s) ({skipped} duplicate/skipped)."
-        return RedirectResponse(url=f"/backup?msg={quote_plus(msg)}", status_code=303)
-    except Exception as exc:
-        return RedirectResponse(
-            url=f"/backup?err={quote_plus(f'Import failed: {exc}')}",
-            status_code=303,
-        )
-
-
-# --- Phase 3 (Update): Duplicate Detection & Merge ---
-
-
-@app.get("/duplicates", response_class=HTMLResponse)
-async def duplicates_page(request: Request, msg: str = ""):
-    """Scan library for likely duplicate pairs and show side-by-side comparison."""
-    with db_session() as conn:
-        pairs = find_duplicate_pairs(conn)
-    return templates.TemplateResponse(
-        request=request,
-        name="duplicates.html",
-        context={
-            "pairs": pairs,
-            "msg": msg,
-            "has_lock": bool(load_config()["pin_or_password"]),
-        },
-    )
-
-
-@app.post("/duplicates/merge")
-async def duplicates_merge(keep_id: int = Form(...), drop_id: int = Form(...)):
-    """Merge drop_id into keep_id, keeping alternate URL in video_urls."""
-    with db_session() as conn:
-        ok = merge_videos(conn, keep_id, drop_id)
-    msg = "Videos merged! Alternate URL preserved." if ok else "Could not merge selected videos."
-    return RedirectResponse(url=f"/duplicates?msg={quote_plus(msg)}", status_code=303)
-
-
-@app.post("/duplicates/ignore")
-async def duplicates_ignore(id_a: int = Form(...), id_b: int = Form(...)):
-    """Mark a pair as 'Not a duplicate'."""
-    with db_session() as conn:
-        ignore_duplicate_pair(conn, id_a, id_b)
-    return RedirectResponse(url="/duplicates?msg=Pair+marked+as+not+a+duplicate.", status_code=303)
-
-
-# --- Phase 4 (Update): Dead Link Checker ---
-
-
-@app.get("/dead-links", response_class=HTMLResponse)
-async def dead_links_page(request: Request, page: int = Query(1, ge=1)):
-    """Dead links view + background link checker controls."""
-    with db_session() as conn:
-        result = query_videos(conn, link_status="dead", page=page, per_page=24)
-    job = get_link_check_job()
-    return templates.TemplateResponse(
-        request=request,
-        name="dead_links.html",
-        context={
-            "videos": result["videos"],
-            "total": result["total"],
-            "page": result["page"],
-            "total_pages": result["total_pages"],
-            "pagination_base": "/dead-links",
-            "job": job,
-            "has_lock": bool(load_config()["pin_or_password"]),
-        },
-    )
-
-
-@app.post("/links/check", response_class=HTMLResponse)
-async def links_check_start(request: Request, video_ids: list[int] = Form(default=[])):
-    """Start a background link check on all videos or selected video IDs."""
-    job = start_link_check(video_ids if video_ids else None)
-    if request.headers.get("HX-Request") == "true":
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/link_check_status.html",
-            context={"job": job},
-        )
-    return RedirectResponse(url="/dead-links", status_code=303)
-
-
-@app.get("/links/status", response_class=HTMLResponse)
-async def links_check_status(request: Request, job_id: str = ""):
-    """HTMX polling endpoint for dead link check progress."""
-    job = get_link_check_job(job_id or None)
-    if not job:
-        return HTMLResponse("")
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/link_check_status.html",
-        context={"job": job},
-    )
-
-
-@app.post("/videos/{video_id}/mark-ok", response_class=HTMLResponse)
-async def video_mark_ok(request: Request, video_id: int):
-    """Reset a video's link_status to 'ok' (keep)."""
-    with db_session() as conn:
-        conn.execute(
-            "UPDATE videos SET link_status = 'ok', fail_count = 0 WHERE id = ?",
-            (video_id,),
-        )
-        video = get_video_by_id(conn, video_id)
-    if request.headers.get("HX-Request") == "true" and video:
-        return templates.TemplateResponse(
-            request=request,
-            name="partials/video_card.html",
-            context={"video": video},
-        )
-    return RedirectResponse(url=request.headers.get("referer") or "/dead-links", status_code=303)
-
-
-# --- Phase 5 (Update): Video Downloader & HTML5 Range Player ---
-
-
-@app.get("/videos/{video_id}/formats", response_class=HTMLResponse)
-async def video_formats_modal(request: Request, video_id: int):
-    """Fetch yt-dlp formats and render the quality picker modal."""
-    with db_session() as conn:
-        video = get_video_by_id(conn, video_id)
-    if not video:
-        return HTMLResponse('<div class="alert alert-error">Video not found.</div>')
-
-    info = await run_in_threadpool(list_formats, video["url"])
-    cfg = load_config()
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/quality_modal.html",
-        context={
-            "video": video,
-            "options": info["options"],
-            "error": info["error"],
-            "default_quality": cfg.get("default_quality", "best"),
-            "has_ffmpeg": is_ffmpeg_installed(),
-        },
-    )
-
-
-@app.post("/videos/{video_id}/download")
-async def video_download_start(video_id: int, quality: str = Form("best")):
-    """Queue a background download with the chosen quality."""
-    start_download(video_id, quality=quality, remember_default=True)
-    return RedirectResponse(url="/downloads", status_code=303)
-
-
-@app.get("/downloads", response_class=HTMLResponse)
-async def downloads_page(request: Request):
-    """Downloads manager page with live progress, saved files, disk space, and ffmpeg check."""
-    cfg = load_config()
-    disk = get_disk_space_info(cfg["download_dir"])
-    tasks = list_download_tasks()
-
-    downloaded_videos: list[dict] = []
-    with db_session() as conn:
-        rows = conn.execute(
-            """
-            SELECT id, title, url, site, local_path, download_quality
-            FROM videos
-            WHERE deleted_at IS NULL AND local_path != ''
-            ORDER BY id DESC
-            """
-        ).fetchall()
-    for r in rows:
-        item = dict(r)
-        lp = Path(str(item["local_path"]))
-        item["file_exists"] = lp.exists() and lp.is_file()
-        item["file_size"] = format_bytes(lp.stat().st_size) if item["file_exists"] else ""
-        item["file_name"] = lp.name
-        downloaded_videos.append(item)
-
-    return templates.TemplateResponse(
-        request=request,
-        name="downloads.html",
-        context={
-            "tasks": tasks,
-            "downloaded_videos": downloaded_videos,
-            "disk": disk,
-            "download_dir": cfg["download_dir"],
-            "has_ffmpeg": is_ffmpeg_installed(),
-            "has_lock": bool(cfg["pin_or_password"]),
-        },
-    )
-
-
-@app.get("/downloads/status", response_class=HTMLResponse)
-async def downloads_status(request: Request):
-    """HTMX polling endpoint for active download tasks."""
-    tasks = list_download_tasks()
-    return templates.TemplateResponse(
-        request=request,
-        name="partials/downloads_list.html",
-        context={"tasks": tasks},
-    )
-
-
-@app.post("/downloads/{task_id}/cancel")
-async def download_cancel(task_id: str):
-    cancel_download_task(task_id)
-    return RedirectResponse(url="/downloads", status_code=303)
-
-
-@app.post("/downloads/{task_id}/retry")
-async def download_retry(task_id: str):
-    retry_download_task(task_id)
-    return RedirectResponse(url="/downloads", status_code=303)
-
-
-@app.post("/downloads/open-folder")
-async def downloads_open_folder():
-    """Open the configured downloads folder in Windows Explorer."""
-    folder = Path(load_config()["download_dir"])
-    folder.mkdir(parents=True, exist_ok=True)
-    if os.name == "nt":
-        os.startfile(str(folder))
-    return RedirectResponse(url="/downloads", status_code=303)
-
-
-@app.post("/videos/{video_id}/delete-local")
-async def video_delete_local(request: Request, video_id: int):
-    delete_local_video_file(video_id)
-    return RedirectResponse(url=request.headers.get("referer") or "/downloads", status_code=303)
-
-
-@app.post("/videos/{video_id}/open-local")
-async def video_open_local_player(request: Request, video_id: int):
-    """Open the downloaded local video file with Windows' default media player."""
-    with db_session() as conn:
-        video = get_video_by_id(conn, video_id)
-    if video and video.get("local_path"):
-        lp = Path(str(video["local_path"]))
-        if lp.exists() and os.name == "nt":
-            os.startfile(str(lp))
-    return RedirectResponse(url=request.headers.get("referer") or f"/videos/{video_id}/play", status_code=303)
-
-
-@app.get("/videos/{video_id}/play", response_class=HTMLResponse)
-async def video_play_page(request: Request, video_id: int):
-    """Play a locally downloaded video in the browser using HTML5 <video>."""
-    with db_session() as conn:
-        video = get_video_by_id(conn, video_id)
-    if not video or not video.get("local_path"):
-        return RedirectResponse(url="/", status_code=303)
-    return templates.TemplateResponse(
-        request=request,
-        name="player.html",
-        context={
-            "video": video,
-            "has_lock": bool(load_config()["pin_or_password"]),
-        },
-    )
-
-
-@app.get("/videos/{video_id}/stream")
-async def video_stream(request: Request, video_id: int):
-    """Stream local video file with HTTP Range support for seeking."""
-    with db_session() as conn:
-        video = get_video_by_id(conn, video_id)
-    if not video or not video.get("local_path"):
-        raise HTTPException(status_code=404, detail="Local video not found")
-
-    file_path = Path(str(video["local_path"]))
-    if not file_path.exists() or not file_path.is_file():
-        raise HTTPException(status_code=404, detail="File missing on disk")
-
-    file_size = file_path.stat().st_size
-    mime_type, _ = mimetypes.guess_type(str(file_path))
-    content_type = mime_type or "video/mp4"
-    range_header = request.headers.get("range")
-
-    if not range_header:
-        return FileResponse(file_path, media_type=content_type)
-
-    # Parse Range: bytes=start-end
-    try:
-        unit, byte_range = range_header.split("=", 1)
-        if unit.strip() != "bytes":
-            raise ValueError()
-        start_str, end_str = byte_range.split("-", 1)
-        start = int(start_str) if start_str.strip() else 0
-        end = int(end_str) if end_str.strip() else min(start + 1024 * 1024 - 1, file_size - 1)
-        end = min(end, file_size - 1)
-        if start > end or start >= file_size:
-            return Response(status_code=416, headers={"Content-Range": f"bytes */{file_size}"})
-    except ValueError:
-        return FileResponse(file_path, media_type=content_type)
-
-    chunk_len = end - start + 1
-
-    def _iter_file():
-        with file_path.open("rb") as f:
-            f.seek(start)
-            remaining = chunk_len
-            while remaining > 0:
-                data = f.read(min(65536, remaining))
-                if not data:
-                    break
-                remaining -= len(data)
-                yield data
-
-    headers = {
-        "Content-Range": f"bytes {start}-{end}/{file_size}",
-        "Accept-Ranges": "bytes",
-        "Content-Length": str(chunk_len),
-    }
-    return StreamingResponse(_iter_file(), status_code=206, media_type=content_type, headers=headers)
-
-
-# --- Phase 6 (Update): Settings & Browser Extension API ---
-
-
-@app.get("/settings", response_class=HTMLResponse)
-async def settings_page(request: Request, msg: str = ""):
-    """Render Settings page for download folder, quality, link schedule, trash retention, API token."""
-    cfg = load_config()
-    return templates.TemplateResponse(
-        request=request,
-        name="settings.html",
-        context={
-            "cfg": cfg,
-            "has_ffmpeg": is_ffmpeg_installed(),
-            "msg": msg,
-            "has_lock": bool(cfg["pin_or_password"]),
-        },
-    )
-
-
-@app.post("/settings")
-async def settings_save(
-    download_dir: str = Form(""),
-    default_quality: str = Form("best"),
-    link_check_schedule: str = Form("off"),
-    trash_retention_days: int = Form(30),
-    regenerate_token: str = Form(""),
-):
-    """Save settings to config.json."""
-    updates: dict = {
-        "download_dir": download_dir.strip() or load_config()["download_dir"],
-        "default_quality": default_quality,
-        "link_check_schedule": link_check_schedule if link_check_schedule in ("off", "weekly", "monthly") else "off",
-        "trash_retention_days": max(1, int(trash_retention_days)),
-    }
-    if regenerate_token == "1":
-        updates["api_token"] = secrets.token_urlsafe(24)
-    save_config(updates)
-    return RedirectResponse(url="/settings?msg=Settings+saved.", status_code=303)
-
-
-@app.get("/api/check-url")
-async def api_check_url(url: str = Query(""), title: str = Query("")):
-    """Check if URL is already in active library or looks like a duplicate (for extension)."""
-    normalized = normalize_url(url)
-    with db_session() as conn:
-        found = get_video_by_url(conn, normalized) if normalized else None
-        exact = found if (found and not found.get("deleted_at")) else None
-        in_trash = found if (found and found.get("deleted_at")) else None
-        likely = (
-            find_likely_duplicates_for_candidate(conn, title=title)
-            if (not exact and title.strip())
-            else []
-        )
-    return JSONResponse(
-        {
-            "exact_match": {"id": exact["id"], "title": exact["title"]} if exact else None,
-            "in_trash": {"id": in_trash["id"], "title": in_trash["title"]} if in_trash else None,
-            "likely_matches": [
-                {"id": m["video"]["id"], "title": m["video"]["title"], "score": m["score"]}
-                for m in likely
-            ],
-        },
-        headers={"Cache-Control": "no-store"},
-    )
-
-
-@app.post("/api/add")
-async def api_add_video(payload: dict = Body(...)):
-    """Save a video from the browser extension (protected by X-API-Token)."""
-    raw_url = str(payload.get("url") or "").strip()
-    normalized = normalize_url(raw_url)
-    if not normalized:
-        raise HTTPException(status_code=400, detail="Valid URL is required.")
-
-    with db_session() as conn:
-        existing = get_video_by_url(conn, normalized)
-        if existing and not existing.get("deleted_at"):
-            raise HTTPException(
-                status_code=409,
-                detail=f'Already in library as "{existing["title"]}".',
-            )
-
-    thumb_url = str(payload.get("thumbnail_url") or "").strip()
-    thumb_data_url = str(payload.get("thumbnail_data_url") or "").strip()
-    duration = str(payload.get("duration") or "").strip()
-
-    # Fallback to server-side metadata fetch if the page didn't expose a thumbnail
-    if not thumb_url and not thumb_data_url:
-        meta = await run_in_threadpool(fetch_metadata, normalized)
-        if meta.get("thumbnail_url"):
-            thumb_url = meta["thumbnail_url"]
-        if not duration and meta.get("duration"):
-            duration = meta["duration"]
-
-    thumb_filename = ""
-    if thumb_data_url.startswith("data:image/") and ";base64," in thumb_data_url:
-        try:
-            b64_part = thumb_data_url.split(";base64,", 1)[1]
-            raw_img = base64.b64decode(b64_part)
-            thumb_filename = await run_in_threadpool(save_thumbnail_bytes, raw_img, ".jpg")
-        except Exception:
-            thumb_filename = ""
-    elif thumb_url:
-        thumb_filename = await run_in_threadpool(download_thumbnail, thumb_url, normalized)
-
-    performers = parse_comma_list(str(payload.get("performers") or ""))
-    tags = parse_comma_list(str(payload.get("tags") or ""))
-    title = str(payload.get("title") or "").strip() or normalized
-    notes = str(payload.get("notes") or "").strip()
-    try:
-        rating = max(0, min(5, int(payload.get("rating") or 0)))
-    except (TypeError, ValueError):
-        rating = 0
-    favorite = 1 if payload.get("favorite") else 0
-
-    with db_session() as conn:
-        if existing and existing.get("deleted_at"):
-            # Restore trashed video and update its metadata
-            vid = int(existing["id"])
-            conn.execute("UPDATE videos SET deleted_at = NULL WHERE id = ?", (vid,))
-            update_video(
-                conn,
-                vid,
-                url=normalized,
-                title=title,
-                thumbnail_path=thumb_filename or str(existing.get("thumbnail_path") or ""),
-                duration=duration or str(existing.get("duration") or ""),
-                rating=rating,
-                notes=notes,
-                favorite=bool(favorite),
-                watched=bool(existing.get("watched")),
-                performers=performers,
-                tags=tags,
-            )
-        else:
-            vid = create_video(
-                conn,
-                url=normalized,
-                title=title,
-                thumbnail_path=thumb_filename,
-                duration=duration,
-                rating=rating,
-                notes=notes,
-                performers=performers,
-                tags=tags,
-            )
-            if favorite:
-                conn.execute("UPDATE videos SET favorite = 1 WHERE id = ?", (vid,))
-
-    if payload.get("download"):
-        start_download(vid, quality=load_config().get("default_quality", "best"), remember_default=False)
-
-    return JSONResponse({"ok": True, "id": vid})
-
-
-@app.post("/api/bulk-add")
-async def api_bulk_add(payload: dict = Body(...)):
-    """Queue multiple video URLs from the browser extension."""
-    urls = payload.get("urls") or []
-    if not isinstance(urls, list) or not urls:
-        raise HTTPException(status_code=400, detail="No URLs provided.")
-    job = start_bulk_job(
-        "\n".join(str(u) for u in urls),
-        str(payload.get("performers") or ""),
-        str(payload.get("tags") or ""),
-    )
-    return JSONResponse({"ok": True, "total": job.total, "progress_url": f"/bulk-add/{job.job_id}"})
 
 
 if __name__ == "__main__":

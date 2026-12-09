@@ -10,7 +10,7 @@
         {% if not has_ffmpeg %}
         <div class="alert alert-warning" style="font-size:0.85rem;">
             <strong>ffmpeg not found:</strong> High-resolution streams that need audio+video merging may fall back to a single stream.
-            Install with <code>winget install ffmpeg</code> and restart the app.
+            Install with <code>winget install --id Gyan.FFmpeg --exact</code> and restart the app.
         </div>
         {% endif %}
 

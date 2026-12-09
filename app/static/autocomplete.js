@@ -149,3 +149,13 @@ function initAddFormHelpers() {
 
 document.addEventListener("DOMContentLoaded", initAddFormHelpers);
 document.addEventListener("htmx:afterSwap", initAddFormHelpers);
+
+document.addEventListener("click", (event) => {
+    if (!event.target.closest("#open-manual-form")) return;
+    const panel = document.getElementById("manual-form-panel");
+    if (panel && panel.hidden) {
+        panel.hidden = false;
+        document.getElementById("save-url-input").value = document.getElementById("fetch-url-input").value;
+    }
+    document.getElementById("title-input").focus();
+});

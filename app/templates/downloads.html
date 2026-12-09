@@ -28,7 +28,7 @@
 {% if not has_ffmpeg %}
 <div class="alert alert-warning">
     <strong>ffmpeg is not installed.</strong> Merging separate high-quality video+audio streams requires ffmpeg.
-    Open Command Prompt or PowerShell and run: <code>winget install ffmpeg</code> (or download from ffmpeg.org and add to PATH), then restart the app.
+    Open Command Prompt or PowerShell and run: <code>winget install --id Gyan.FFmpeg --exact</code> (or download from ffmpeg.org and add to PATH), then restart the app.
 </div>
 {% endif %}
 

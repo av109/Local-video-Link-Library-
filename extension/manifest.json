@@ -1,16 +1,20 @@
 {
   "manifest_version": 3,
   "name": "Link Notes",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Save and organize page links to your local library.",
-  "permissions": ["activeTab", "scripting", "storage"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "contextMenus"
+  ],
   "host_permissions": [
     "http://localhost:8000/*",
     "http://127.0.0.1:8000/*"
   ],
   "action": {
-    "default_popup": "popup.html",
-    "default_title": "Save to Link Notes",
+    "default_title": "Quick save \u00b7 Right-click to edit before saving",
     "default_icon": {
       "16": "icon16.png",
       "48": "icon48.png",
@@ -22,5 +26,8 @@
     "16": "icon16.png",
     "48": "icon48.png",
     "128": "icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
   }
 }

@@ -11,7 +11,8 @@ import time
 import uuid
 
 from app.models import (
-    create_video,
+    BookmarkExists,
+    save_bookmark,
     db_session,
     extract_site,
     get_video_by_url,
@@ -123,27 +124,20 @@ def _process_item(job: BulkJob, item: BulkItem) -> None:
         combined_tags = _dedupe_list(job.tags + meta["tags"])
         final_title = meta["title"] or item.url
 
-        with db_session() as conn:
-            # Final race-condition guard
-            if get_video_by_url(conn, item.url):
-                with job.lock:
-                    item.status = "skipped"
-                    item.error = "Already in library"
-                return
-            vid = create_video(
-                conn,
-                url=item.url,
-                title=final_title,
-                thumbnail_path=thumb_filename,
-                duration=meta["duration"],
-                performers=combined_performers,
-                tags=combined_tags,
-            )
+        vid = save_bookmark(
+            url=item.url, title=final_title, thumbnail_path=thumb_filename,
+            duration=meta["duration"], performers=combined_performers, tags=combined_tags,
+        )
 
         with job.lock:
             item.status = "done"
             item.title = final_title
             item.video_id = vid
+    except BookmarkExists as exc:
+        with job.lock:
+            item.status = "skipped"
+            item.title = exc.video["title"]
+            item.error = "In Trash" if exc.video["deleted_at"] else "Already in library"
     except Exception as exc:
         with job.lock:
             item.status = "failed"

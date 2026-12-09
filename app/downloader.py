@@ -13,7 +13,7 @@ import uuid
 
 from yt_dlp import YoutubeDL
 
-from app.config import load_config, save_config
+from app.config import BASE_DIR, load_config, save_config
 from app.models import db_session
 from app.scraper import BROWSER_HEADERS
 
@@ -24,9 +24,13 @@ _TASKS: dict[str, "DownloadTask"] = {}
 STANDARD_HEIGHTS = [2160, 1440, 1080, 720, 480, 360]
 
 
+def find_ffmpeg() -> str | None:
+    portable = shutil.which("ffmpeg", path=str(BASE_DIR / "tools" / "ffmpeg" / "bin"))
+    return portable or shutil.which("ffmpeg")
+
+
 def is_ffmpeg_installed() -> bool:
-    """Return True if ffmpeg is available on PATH."""
-    return shutil.which("ffmpeg") is not None
+    return find_ffmpeg() is not None
 
 
 def sanitize_filename(name: str, max_len: int = 120) -> str:
@@ -164,7 +168,7 @@ class _DownloadCancelled(Exception):
 
 def _build_format_spec(quality: str, has_ffmpeg: bool) -> str:
     if quality == "audio":
-        return "bestaudio/best"
+        return "bestaudio/best" if has_ffmpeg else "bestaudio"
     if quality == "best":
         return "bestvideo+bestaudio/best" if has_ffmpeg else "best"
     if quality.isdigit():
@@ -181,13 +185,11 @@ def _run_download(task: DownloadTask) -> None:
         return
 
     task.status = "downloading"
-    cfg = load_config()
-    download_dir = Path(cfg["download_dir"])
-    download_dir.mkdir(parents=True, exist_ok=True)
-    has_ffmpeg = is_ffmpeg_installed()
+    final_path: Path | None = None
 
-    safe_base = sanitize_filename(task.title, max_len=100)
-    out_template = str(download_dir / f"{safe_base} [{task.video_id}].%(ext)s")
+    def record_output(filename: str) -> None:
+        nonlocal final_path
+        final_path = Path(filename)
 
     def _progress_hook(d: dict) -> None:
         if task.cancel_event.is_set():
@@ -205,34 +207,40 @@ def _run_download(task: DownloadTask) -> None:
         elif status == "finished":
             task.progress_pct = 100.0
 
-    ydl_opts: dict = {
-        "format": _build_format_spec(task.quality, has_ffmpeg),
-        "outtmpl": out_template,
-        "noplaylist": True,
-        "quiet": True,
-        "no_warnings": True,
-        "socket_timeout": 20,
-        "http_headers": BROWSER_HEADERS,
-        "progress_hooks": [_progress_hook],
-    }
-    if has_ffmpeg and task.quality != "audio":
-        ydl_opts["merge_output_format"] = "mp4"
-
     try:
-        with YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(task.url, download=True)
-            predicted = Path(ydl.prepare_filename(info))
-            final_path: Optional[Path] = None
-            if predicted.exists():
-                final_path = predicted
-            elif predicted.with_suffix(".mp4").exists():
-                final_path = predicted.with_suffix(".mp4")
-            else:
-                matches = list(download_dir.glob(f"*[{task.video_id}].*"))
-                if matches:
-                    final_path = matches[0]
+        cfg = load_config()
+        download_dir = Path(cfg["download_dir"])
+        download_dir.mkdir(parents=True, exist_ok=True)
+        ffmpeg = find_ffmpeg()
 
-        if not final_path or not final_path.exists():
+        safe_base = sanitize_filename(task.title, max_len=100)
+        stem = f"{safe_base} [{task.video_id}]"
+        if task.quality == "audio":
+            stem += " (audio)"
+        out_template = str(download_dir / stem).replace("%", "%%") + ".%(ext)s"
+
+        ydl_opts: dict = {
+            "format": _build_format_spec(task.quality, ffmpeg is not None),
+            "outtmpl": out_template,
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "socket_timeout": 20,
+            "http_headers": BROWSER_HEADERS,
+            "progress_hooks": [_progress_hook],
+            "post_hooks": [record_output],
+        }
+        if ffmpeg:
+            ydl_opts["ffmpeg_location"] = ffmpeg
+            if task.quality == "audio":
+                ydl_opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "best"}]
+            else:
+                ydl_opts["merge_output_format"] = "mp4"
+
+        with YoutubeDL(ydl_opts) as ydl:
+            ydl.extract_info(task.url, download=True)
+
+        if final_path is None or not final_path.is_file():
             task.status = "error"
             task.error = "Download finished, but output file could not be located."
             return

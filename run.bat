@@ -4,11 +4,11 @@ cd /d "%~dp0"
 
 set "PY_CMD="
 py -3 --version >nul 2>&1
-if %errorlevel%==0 (
+if not errorlevel 1 (
     set "PY_CMD=py -3"
 ) else (
     python --version >nul 2>&1
-    if %errorlevel%==0 (
+    if not errorlevel 1 (
         set "PY_CMD=python"
     ) else if exist "%LOCALAPPDATA%\Python\bin\python.exe" (
         set "PY_CMD=%LOCALAPPDATA%\Python\bin\python.exe"
@@ -40,16 +40,16 @@ if not exist ".venv\Scripts\python.exe" (
     )
 )
 
+if exist "tools\ffmpeg\bin\ffmpeg.exe" set "PATH=%CD%\tools\ffmpeg\bin;%PATH%"
 where ffmpeg >nul 2>&1
 if errorlevel 1 (
     echo [Note] ffmpeg was not found on PATH.
     echo        Video downloads that merge separate audio+video streams work best with ffmpeg.
-    echo        You can install it anytime in PowerShell/CMD with: winget install ffmpeg
+    echo        You can install it anytime in PowerShell/CMD with: winget install --id Gyan.FFmpeg --exact
     echo.
 )
 
 echo Starting Video Library on http://localhost:8000 ...
-start "" "http://localhost:8000"
-".venv\Scripts\python.exe" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+".venv\Scripts\python.exe" -m app.launch_windows
 
 pause

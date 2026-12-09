@@ -5,12 +5,13 @@ Uses Python's built-in sqlite3 module with proper indexes and foreign keys.
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
+import re
 import shutil
 import sqlite3
 from typing import Iterator, Optional
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-from app.config import DATA_DIR, DB_PATH, ensure_directories
+from app.config import DATA_DIR, DB_PATH, THUMBS_DIR, ensure_directories
 
 # Common tracking/analytics query parameters to strip when normalizing URLs
 TRACKING_PARAMS = {
@@ -43,10 +44,19 @@ def normalize_url(raw_url: str) -> str:
     if not cleaned:
         return ""
 
-    if not cleaned.startswith(("http://", "https://")):
+    if not cleaned.lower().startswith(("http://", "https://")):
+        if re.match(r"^[a-z][a-z0-9+.-]*://", cleaned, re.I) or cleaned.lower().startswith(("http:", "https:")):
+            return ""
         cleaned = "https://" + cleaned
 
-    parsed = urlparse(cleaned)
+    try:
+        parsed = urlparse(cleaned)
+        if not parsed.hostname or any(char.isspace() for char in parsed.netloc):
+            return ""
+        # Accessing port also validates its syntax and range.
+        _ = parsed.port
+    except ValueError:
+        return ""
     scheme = parsed.scheme.lower()
     netloc = parsed.netloc.lower()
 
@@ -277,6 +287,7 @@ def create_video(
     duration: str = "",
     rating: int = 0,
     notes: str = "",
+    favorite: bool = False,
     performers: list[str] | None = None,
     tags: list[str] | None = None,
 ) -> int:
@@ -292,7 +303,7 @@ def create_video(
             url, title, site, thumbnail_path, duration,
             rating, favorite, watched, watch_count, notes, date_added
         )
-        VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)
         """,
         (
             normalized_url,
@@ -301,6 +312,7 @@ def create_video(
             thumbnail_path,
             duration.strip(),
             clamped_rating,
+            int(favorite),
             notes.strip(),
             now_iso,
         ),
@@ -326,6 +338,48 @@ def create_video(
         )
 
     return video_id
+
+
+class BookmarkExists(Exception):
+    def __init__(self, video: dict):
+        self.video = video
+        super().__init__(video["title"])
+
+
+def save_bookmark(
+    *, url: str, title: str, thumbnail_path: str = "", duration: str = "",
+    rating: int = 0, notes: str = "", performers: list[str] | None = None,
+    tags: list[str] | None = None, favorite: bool = False,
+    restore_trashed: bool = False,
+) -> int:
+    """Save after scraping. thumbnail_path, if supplied, is a newly created file."""
+    try:
+        with db_session() as conn:
+            # Another request may have saved this URL while we fetched its thumbnail.
+            conn.execute("BEGIN IMMEDIATE")
+            existing = get_video_by_url(conn, url)
+            if existing:
+                if not (restore_trashed and existing["deleted_at"]):
+                    raise BookmarkExists(existing)
+                video_id = existing["id"]
+                restore_videos(conn, [video_id])
+                update_video(
+                    conn, video_id, url=url, title=title,
+                    thumbnail_path=thumbnail_path or existing["thumbnail_path"],
+                    duration=duration or existing["duration"], rating=rating,
+                    notes=notes, favorite=favorite, watched=bool(existing["watched"]),
+                    performers=performers, tags=tags,
+                )
+                return video_id
+            return create_video(
+                conn, url=url, title=title, thumbnail_path=thumbnail_path,
+                duration=duration, rating=rating, notes=notes, favorite=favorite,
+                performers=performers, tags=tags,
+            )
+    except Exception:
+        if thumbnail_path:
+            (THUMBS_DIR / Path(thumbnail_path).name).unlink(missing_ok=True)
+        raise
 
 
 def search_performers(conn: sqlite3.Connection, prefix: str = "", limit: int = 12) -> list[str]:

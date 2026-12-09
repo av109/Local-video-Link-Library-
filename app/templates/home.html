@@ -5,7 +5,6 @@
 {% block content %}
 <div class="page-header">
     <h1>Video Library</h1>
-    <a href="/add" class="btn btn-primary">+ Add Video</a>
 </div>
 
 {% if added %}
@@ -13,6 +12,8 @@
     Video saved to your library!
 </div>
 {% endif %}
+
+{% include "partials/add_video_panel.html" %}
 
 <form
     id="filter-form"
@@ -105,7 +106,7 @@
     </div>
 </form>
 
-<section id="video-grid-section">
+<section id="video-grid-section" hx-headers='{"X-Library-Cards":"compact"}'>
     {% include "partials/video_grid.html" %}
 </section>
 {% endblock %}

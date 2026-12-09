@@ -64,7 +64,7 @@
 {% else %}
 <div class="empty-state">
     <p>No videos match your current filters.</p>
-    <a href="/add" class="btn btn-primary">+ Add Video</a>
+    <a href="{{ '#fetch-url-input' if pagination_base == '/' else '/add' }}" class="btn btn-primary">+ Add Video</a>
 </div>
 {% endif %}
 

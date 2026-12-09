@@ -1,5 +1,13 @@
 <article class="video-card" id="video-card-{{ video.id }}">
     <div class="card-thumb-wrap">
+        <button
+            type="button"
+            class="thumb-favorite {% if video.favorite %}is-fav{% endif %}"
+            title="{% if video.favorite %}Remove from favorites{% else %}Add to favorites{% endif %}"
+            hx-post="/videos/{{ video.id }}/toggle-favorite"
+            hx-target="closest article"
+            hx-swap="outerHTML"
+         aria-pressed="{{ 'true' if video.favorite else 'false' }}">★</button>
         <input
             type="checkbox"
             class="card-select-cb"
@@ -13,9 +21,7 @@
             <div class="card-thumb-empty">No Thumbnail</div>
             {% endif %}
 
-            {% if video.favorite %}
-            <span class="fav-badge" title="Favorite">♥</span>
-            {% endif %}
+
 
             {% if video.watched %}
             <span class="watched-badge" title="Watched">Watched</span>
@@ -40,7 +46,7 @@
         </a>
         <div class="card-meta">
             <span>
-                {{ video.site }}{% if video.watch_count %} · {{ video.watch_count }} view{{ "" if video.watch_count == 1 else "s" }}{% endif %}
+                {{ video.site }}{% if video.date_added %} · {{ video.date_added[:10] }}{% endif %}{% if video.watch_count %} · {{ video.watch_count }} view{{ "" if video.watch_count == 1 else "s" }}{% endif %}
                 {% if video.sources|length > 1 %}
                 <details class="sources-details">
                     <summary class="sources-badge">{{ video.sources|length }} sources</summary>
@@ -80,14 +86,7 @@
         {% endif %}
     </div>
     <div class="card-actions">
-        <button
-            type="button"
-            class="card-action-btn {% if video.favorite %}is-fav{% endif %}"
-            title="{% if video.favorite %}Remove from favorites{% else %}Add to favorites{% endif %}"
-            hx-post="/videos/{{ video.id }}/toggle-favorite"
-            hx-target="closest article"
-            hx-swap="outerHTML"
-        >♥</button>
+
         <button
             type="button"
             class="card-action-btn {% if video.watched %}is-watched{% endif %}"
@@ -96,10 +95,12 @@
             hx-target="closest article"
             hx-swap="outerHTML"
         >{% if video.watched %}✓ Watched{% else %}Mark watched{% endif %}</button>
-        <a href="/videos/{{ video.id }}/edit" class="card-action-btn">Edit</a>
         {% if video.local_path %}
         <a href="/videos/{{ video.id }}/play" class="card-action-btn is-watched">Play</a>
         {% endif %}
+        <details class="card-menu"><summary aria-label="More actions for {{ video.title }}">•••</summary><div class="card-menu-items">
+        <a href="/videos/{{ video.id }}/edit" class="card-action-btn">Edit</a>
+
         <button
             type="button"
             class="card-action-btn"
@@ -124,6 +125,7 @@
             hx-target="closest article"
             hx-swap="outerHTML"
             hx-confirm="Delete '{{ video.title }}' from your library?"
-        >Delete</button>
+        >Move to Trash</button>
+        </div></details>
     </div>
 </article>

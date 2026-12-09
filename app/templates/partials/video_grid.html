@@ -15,6 +15,11 @@
         </span>
         {% endif %}
     </div>
+    {% if videos %}
+    <div class="view-switch" aria-label="Library layout">
+        <button type="button" data-view="grid" aria-pressed="true">▦ Grid</button>
+        <button type="button" data-view="list" aria-pressed="false">☰ List</button>
+    </div>{% endif %}
     {% if total_pages > 1 %}
     <span class="help-text">Page {{ page }} of {{ total_pages }}</span>
     {% endif %}

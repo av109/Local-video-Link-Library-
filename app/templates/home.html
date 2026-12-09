@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="page-header">
-    <h1>Video Library</h1>
+    <h1>All videos</h1>
 </div>
 
 {% if added %}
@@ -16,7 +16,7 @@
 {% include "partials/add_video_panel.html" %}
 
 <form
-    id="filter-form"
+    id="filter-form" action="/" method="get"
     class="panel filter-bar"
     hx-get="/"
     hx-target="#video-grid-section"
@@ -24,17 +24,21 @@
     hx-push-url="true"
     hx-trigger="change, submit, keyup changed delay:300ms from:#search-input"
 >
-    <div class="filter-grid">
+    <div class="filter-head">
+        <button type="button" class="btn" id="filters-toggle" aria-controls="library-filters" aria-expanded="{{ 'true' if performer or tag or site or favorites_only or watched != 'all' or link_status else 'false' }}">Filters</button>
         <div class="form-group">
-            <label for="search-input">Search</label>
-            <input
-                type="text"
-                id="search-input"
-                name="q"
-                value="{{ q }}"
-                placeholder="Title, notes, performer, tag..."
-            >
+            <label for="filter-sort">Sort by</label>
+            <select id="filter-sort" name="sort">
+                <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+                <option value="rating" {% if sort == "rating" %}selected{% endif %}>Highest rated</option>
+                <option value="most_watched" {% if sort == "most_watched" %}selected{% endif %}>Most watched</option>
+                <option value="random" {% if sort == "random" %}selected{% endif %}>Random</option>
+            </select>
         </div>
+    </div>
+    <div id="library-filters" {% if not (performer or tag or site or favorites_only or watched != 'all' or link_status) %}hidden{% endif %}>
+    <div class="filter-grid">
+
 
         <div class="form-group">
             <label for="filter-performer">Performer</label>
@@ -75,15 +79,7 @@
             </select>
         </div>
 
-        <div class="form-group">
-            <label for="filter-sort">Sort by</label>
-            <select id="filter-sort" name="sort">
-                <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
-                <option value="rating" {% if sort == "rating" %}selected{% endif %}>Highest rated</option>
-                <option value="most_watched" {% if sort == "most_watched" %}selected{% endif %}>Most watched</option>
-                <option value="random" {% if sort == "random" %}selected{% endif %}>Random</option>
-            </select>
-        </div>
+
 
         <div class="form-group">
             <label for="filter-link-status">Link Status</label>
@@ -103,6 +99,7 @@
             Favorites only
         </label>
         <a href="/" class="btn btn-sm">Reset filters</a>
+    </div>
     </div>
 </form>
 

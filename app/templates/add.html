@@ -4,9 +4,10 @@
 
 {% block content %}
 <div class="page-header">
-    <h1>Add Video</h1>
+    <h1>Add / import video</h1>
     <a href="/" class="btn">Back to Library</a>
 </div>
 
-{% include "partials/add_video_panel.html" %}
+<nav class="page-tabs" aria-label="Import methods"><a href="/add" aria-current="page">Paste URL</a><a href="/bulk-add">Bulk add</a><a href="/backup">Import backup</a></nav>
+<div class="import-workspace">{% include "partials/add_video_panel.html" %}</div>
 {% endblock %}

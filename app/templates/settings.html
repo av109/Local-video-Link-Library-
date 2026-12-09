@@ -18,7 +18,7 @@
 </div>
 {% endif %}
 
-<div class="panel">
+<div class="settings-layout"><div class="panel"><h2>Library preferences</h2>
     <form method="post" action="/settings">
         <div class="form-grid">
             <div class="form-group full-width">
@@ -49,7 +49,7 @@
                 <input type="number" id="trash_retention_days" name="trash_retention_days" min="1" max="365" value="{{ cfg.trash_retention_days }}">
             </div>
 
-            <div class="form-group full-width">
+            <div class="form-group full-width token-settings">
                 <label for="api_token">Browser Extension API Token</label>
                 <div class="fetch-row">
                     <input type="text" id="api_token" value="{{ cfg.api_token }}" readonly onclick="this.select()">
@@ -65,4 +65,9 @@
         </div>
     </form>
 </div>
+<aside class="panel settings-links"><h2>Storage &amp; maintenance</h2>
+<a href="/downloads">Downloaded files <span>→</span></a>
+<a href="/backup">Back up or import <span>→</span></a>
+<a href="/trash">Review trash <span>→</span></a>
+</aside></div>
 {% endblock %}

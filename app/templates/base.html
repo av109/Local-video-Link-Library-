@@ -8,36 +8,43 @@
     <script src="/static/htmx.min.js" defer></script>
     <script src="/static/autocomplete.js" defer></script>
     <script src="/static/select_mode.js" defer></script>
+    <script src="/static/library-ui.js" defer></script>
 </head>
 <body>
-    <header class="navbar">
-        <a href="/" class="brand">Video Library</a>
-        <nav class="nav-links">
-            <a href="/" class="{% if request.url.path == '/' %}active{% endif %}">Library</a>
-            <a href="/favorites" class="{% if request.url.path == '/favorites' %}active{% endif %}">Favorites</a>
-            <a href="/watch-later" class="{% if request.url.path == '/watch-later' %}active{% endif %}">Watch Later</a>
-            <a href="/performers" class="{% if request.url.path.startswith('/performers') %}active{% endif %}">Performers</a>
-            <a href="/tags" class="{% if request.url.path.startswith('/tags') %}active{% endif %}">Tags</a>
-            <a href="/bulk-add" class="{% if request.url.path.startswith('/bulk-add') %}active{% endif %}">Bulk Add</a>
-            <a href="/duplicates" class="{% if request.url.path == '/duplicates' %}active{% endif %}">Duplicates</a>
-            <a href="/dead-links" class="{% if request.url.path == '/dead-links' %}active{% endif %}">Dead Links</a>
-            <a href="/downloads" class="{% if request.url.path == '/downloads' %}active{% endif %}">Downloads</a>
-            <a href="/trash" class="{% if request.url.path == '/trash' %}active{% endif %}">Trash</a>
-            <a href="/bookmarklet" class="{% if request.url.path == '/bookmarklet' %}active{% endif %}">Bookmarklet</a>
-            <a href="/backup" class="{% if request.url.path == '/backup' %}active{% endif %}">Backup</a>
-            <a href="/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">Settings</a>
-            <a href="/add" class="btn btn-primary btn-sm">+ Add Video</a>
-            {% if has_lock %}
-            <form method="post" action="/logout" style="margin:0;">
-                <button type="submit" class="btn btn-sm">Lock</button>
-            </form>
-            {% endif %}
-        </nav>
+    <a class="skip-link" href="#main">Skip to content</a>
+    {% set current = request.url.path %}
+    <header class="topbar">
+        <a href="/" class="wordmark"><span class="brand-tile" aria-hidden="true">▶</span> Video Library</a>
+        {% if current != '/login' %}
+        <form class="global-search" action="/" method="get" role="search">
+            <span aria-hidden="true">⌕</span>
+            <input id="search-input" type="text" name="q" {% if current == '/' %}form="filter-form"{% endif %} value="{{ q|default('') }}" placeholder="Search videos, tags, performers…" aria-label="Search library">
+        </form>
+        <a href="/backup" class="btn header-import">Import</a>
+        <a href="{{ '#fetch-url-input' if current == '/' else '/add' }}" class="btn btn-primary">＋ Add video</a>
+        {% endif %}
     </header>
-
-    <main class="container">
+    <div class="app-layout">
+      <aside class="library-nav">
+        <button type="button" class="btn mobile-nav" aria-expanded="false" aria-controls="side-links">Library menu</button>
+        <nav id="side-links" aria-label="Library navigation">
+        {% for heading, links in [
+            ('My library',[('/', 'All videos', '▦'),('/favorites','Favorites','☆'),('/watch-later','Watch later','◷'),('/downloads','Downloads','↓')]),
+            ('Organize',[('/tags','Tags','＃'),('/performers','Performers','◎'),('/bulk-add','Bulk add','＋')]),
+            ('Manage',[('/duplicates','Duplicates','▣'),('/dead-links','Dead links','⊘'),('/trash','Trash','×'),('/backup','Backup & import','↥'),('/bookmarklet','Bookmarklet','⌁'),('/settings','Settings','⚙')])
+        ] %}
+            <div class="nav-group"><h2>{{ heading }}</h2>
+            {% for path, label, icon in links %}
+                <a href="{{ path }}" {% if current == path or (path != '/' and current.startswith(path + '/')) %}aria-current="page"{% endif %}><span aria-hidden="true">{{ icon }}</span>{{ label }}</a>
+            {% endfor %}</div>
+        {% endfor %}
+        {% if has_lock %}<form method="post" action="/logout"><button class="btn btn-sm">Lock library</button></form>{% endif %}
+        </nav>
+      </aside>
+      <main id="main" class="container">
         {% block content %}{% endblock %}
     </main>
+    </div>
     <div id="modal-container"></div>
 </body>
 </html>

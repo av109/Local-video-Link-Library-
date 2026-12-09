@@ -1,4 +1,4 @@
-<div class="panel">
+<div class="panel quick-add">
     <form
         hx-post="/add/fetch"
         hx-target="#add-form-container"
@@ -6,22 +6,21 @@
         hx-indicator="#fetch-spinner"
     >
         <div class="form-group">
-            <label for="fetch-url-input">Video URL</label>
+            <label for="fetch-url-input">Add a video link</label>
             <div class="fetch-row">
                 <input
                     type="url"
                     id="fetch-url-input"
                     name="url"
                     value="{{ url }}"
-                    placeholder="https://example.com/watch?v=..."
+                    placeholder="Paste a video URL…"
                     required
                 >
                 <button type="submit" class="btn btn-primary">Fetch</button>
+                <button type="button" class="btn manual-entry" id="open-manual-form">Fill manually</button>
                 <span id="fetch-spinner" class="htmx-indicator">Fetching metadata...</span>
             </div>
-            <span class="help-text">
-                Paste a URL and click Fetch, or <button type="button" class="btn btn-sm" style="padding:0.15rem 0.5rem;" id="open-manual-form">fill manually</button>.
-            </span>
+
         </div>
     </form>
 </div>

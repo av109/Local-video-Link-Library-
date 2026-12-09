@@ -1,0 +1,157 @@
+<div class="panel">
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    {% if duplicate_video %}
+    <div class="alert alert-warning">
+        <strong>Already in library:</strong> This normalized URL is already saved as
+        <a href="{{ duplicate_video.url }}" target="_blank" rel="noopener noreferrer">"{{ duplicate_video.title }}"</a>
+        (added {{ duplicate_video.date_added[:10] }}).
+    </div>
+    {% endif %}
+
+    {% if likely_duplicates %}
+    <div class="alert alert-warning">
+        <strong>Possible duplicate(s) found:</strong>
+        <ul style="margin:0.35rem 0 0 1.2rem; padding:0;">
+            {% for m in likely_duplicates %}
+            <li>
+                <a href="{{ m.video.url }}" target="_blank" rel="noopener noreferrer">"{{ m.video.title }}"</a>
+                ({{ m.score }}% match — {{ m.reasons|join(", ") }})
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if warning %}
+    <div class="alert alert-warning">{{ warning }}</div>
+    {% endif %}
+
+    {% if source %}
+    <div class="alert alert-success">Auto-fetched metadata from: <strong>{{ source }}</strong>. Review or edit below before saving.</div>
+    {% endif %}
+
+    <form method="post" action="/add" enctype="multipart/form-data">
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label for="save-url-input">Video URL *</label>
+                <input
+                    type="url"
+                    id="save-url-input"
+                    name="url"
+                    value="{{ url }}"
+                    placeholder="https://..."
+                    required
+                >
+            </div>
+
+            <div class="form-group full-width">
+                <label for="title-input">Title *</label>
+                <input
+                    type="text"
+                    id="title-input"
+                    name="title"
+                    value="{{ title }}"
+                    placeholder="Video title"
+                    required
+                >
+            </div>
+
+            <div class="form-group full-width">
+                <label>Thumbnail Preview</label>
+                <div class="thumb-preview-box">
+                    <img
+                        id="thumbnail-preview-img"
+                        src="{{ thumbnail_url }}"
+                        alt="Thumbnail preview"
+                        class="thumb-preview-img"
+                        style="display: {% if thumbnail_url %}block{% else %}none{% endif %};"
+                    >
+                    <div
+                        id="thumbnail-placeholder"
+                        class="thumb-placeholder"
+                        style="display: {% if thumbnail_url %}none{% else %}flex{% endif %};"
+                    >
+                        No thumbnail
+                    </div>
+                    <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:0.6rem;">
+                        <div>
+                            <label for="thumbnail-url-input">Thumbnail URL (downloaded locally on save)</label>
+                            <input
+                                type="url"
+                                id="thumbnail-url-input"
+                                name="thumbnail_url"
+                                value="{{ thumbnail_url }}"
+                                placeholder="https://.../thumb.jpg"
+                            >
+                        </div>
+                        <div>
+                            <label for="thumbnail-file-input">Or upload a local image file</label>
+                            <input type="file" id="thumbnail-file-input" name="thumbnail_file" accept="image/*">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="performers-input">Performers</label>
+                <input
+                    type="text"
+                    id="performers-input"
+                    name="performers"
+                    value="{{ performers_str }}"
+                    placeholder="Comma-separated, e.g. Alice, Bob"
+                    autocomplete="off"
+                >
+                <span class="help-text">Separate multiple performers with commas.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="tags-input">Tags / Categories</label>
+                <input
+                    type="text"
+                    id="tags-input"
+                    name="tags"
+                    value="{{ tags_str }}"
+                    placeholder="Comma-separated, e.g. tutorial, music"
+                    autocomplete="off"
+                >
+                <span class="help-text">Separate multiple tags with commas.</span>
+            </div>
+
+            <div class="form-group">
+                <label for="duration-input">Duration</label>
+                <input
+                    type="text"
+                    id="duration-input"
+                    name="duration"
+                    value="{{ duration }}"
+                    placeholder="e.g. 12:34"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="rating-input">Rating (0-5)</label>
+                <select id="rating-input" name="rating">
+                    {% for r in range(0, 6) %}
+                    <option value="{{ r }}" {% if rating == r %}selected{% endif %}>
+                        {% if r == 0 %}0 - Unrated{% else %}{{ r }} {{ "★" * r }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group full-width">
+                <label for="notes-input">Notes</label>
+                <textarea id="notes-input" name="notes" rows="3" placeholder="Optional personal notes...">{{ notes }}</textarea>
+            </div>
+        </div>
+
+        <div style="margin-top:1.25rem; display:flex; gap:0.75rem;">
+            <button type="submit" class="btn btn-primary">Save to Library</button>
+            <a href="/add" class="btn">Reset</a>
+        </div>
+    </form>
+</div>

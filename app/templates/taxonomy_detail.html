@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.name }} – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ item.name }}</h1>
+        <span class="help-text">{{ total }} video{{ "" if total == 1 else "s" }}</span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="/{{ kind }}" class="btn">All {{ kind|capitalize }}</a>
+        <a href="/" class="btn">Library</a>
+    </div>
+</div>
+
+<section id="video-grid-section">
+    {% include "partials/video_grid.html" %}
+</section>
+{% endblock %}

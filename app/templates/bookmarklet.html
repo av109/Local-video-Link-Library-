@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Bookmarklet – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Browser Bookmarklet</h1>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+
+<div class="panel">
+    <p>
+        Drag the button below onto your browser's <strong>Bookmarks Bar</strong>.
+        When you are watching a video on any website, click the bookmarklet — it will read the page's
+        title, thumbnail, tags, and URL directly from your open tab (even on sites that block scrapers)
+        and open the prefilled <strong>Add Video</strong> form in a new tab.
+    </p>
+
+    <div style="margin: 1.5rem 0;">
+        <a
+            id="bookmarklet-link"
+            class="btn btn-primary"
+            style="font-size:1.05rem; padding:0.75rem 1.4rem; cursor:grab;"
+            href="javascript:(function(){function m(n,a){var e=document.querySelector('meta['+a+'=&quot;'+n+'&quot;]');return e?e.getAttribute('content')||'':'';}var title=m('og:title','property')||m('twitter:title','name')||document.title||'';var thumb=m('og:image','property')||m('og:image:secure_url','property')||m('twitter:image','name')||'';var tags=[];document.querySelectorAll('meta[property=&quot;og:video:tag&quot;],meta[property=&quot;video:tag&quot;]').forEach(function(e){if(e.content)tags.push(e.content.trim());});var kw=m('keywords','name');if(kw){kw.split(',').forEach(function(k){if(k.trim())tags.push(k.trim());});}var q='?url='+encodeURIComponent(location.href)+'&title='+encodeURIComponent(title)+'&thumb='+encodeURIComponent(thumb)+'&tags='+encodeURIComponent(Array.from(new Set(tags)).join(', '));window.open('{{ base_url }}/add'+q,'_blank');})();"
+            onclick="alert('Drag this button to your browser Bookmarks Bar instead of clicking it here.'); return false;"
+        >
+            + Save to Video Library
+        </a>
+    </div>
+
+    <p class="help-text">
+        If your bookmarks bar is hidden, press <strong>Ctrl + Shift + B</strong> in Chrome, Edge, or Firefox to show it.
+        You can also right-click the button above and choose <strong>Bookmark link</strong>.
+    </p>
+</div>
+{% endblock %}

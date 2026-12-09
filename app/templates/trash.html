@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Trash – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Trash ({{ videos|length }})</h1>
+        <span class="help-text">Deleted videos are kept for 30 days before automatic permanent removal.</span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        {% if videos %}
+        <form
+            method="post"
+            action="/trash/empty"
+            onsubmit="return confirm('Permanently delete all {{ videos|length }} video(s) in Trash? This cannot be undone.');"
+        >
+            <button type="submit" class="btn btn-danger">Empty Trash ({{ videos|length }})</button>
+        </form>
+        {% endif %}
+        <a href="/" class="btn">Back to Library</a>
+    </div>
+</div>
+
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+
+{% if videos %}
+<div class="video-grid">
+    {% for video in videos %}
+    <article class="video-card">
+        <div class="card-thumb-wrap">
+            {% if video.thumbnail_path %}
+            <img src="/thumbs/{{ video.thumbnail_path }}" alt="{{ video.title }}" class="card-thumb" width="480" height="270" loading="lazy">
+            {% else %}
+            <div class="card-thumb-empty">No Thumbnail</div>
+            {% endif %}
+        </div>
+        <div class="card-body">
+            <div class="card-title" title="{{ video.title }}">{{ video.title }}</div>
+            <div class="card-meta">
+                <span>{{ video.site }}</span>
+                <span>Deleted {{ video.deleted_at[:10] }}</span>
+            </div>
+        </div>
+        <div class="card-actions">
+            <form method="post" action="/trash/{{ video.id }}/restore" style="margin:0;">
+                <button type="submit" class="card-action-btn is-watched">Restore</button>
+            </form>
+            <form
+                method="post"
+                action="/trash/{{ video.id }}/purge"
+                style="margin:0; margin-left:auto;"
+                onsubmit="return confirm('Permanently delete this video?');"
+            >
+                <button type="submit" class="card-action-btn card-action-danger">Delete forever</button>
+            </form>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p>Trash is empty.</p>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unlock Video Library</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <main class="container">
+        <div class="panel login-box">
+            <h1 style="margin-top:0;">Unlock Library</h1>
+            <p class="help-text">Enter the PIN or password set in <code>config.json</code>.</p>
+            {% if error %}
+            <div class="alert alert-error">{{ error }}</div>
+            {% endif %}
+            <form method="post" action="/login">
+                <div class="form-group" style="margin-bottom:1rem;">
+                    <label for="password">PIN / Password</label>
+                    <input type="password" id="password" name="password" autofocus required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width:100%;">Unlock</button>
+            </form>
+        </div>
+    </main>
+</body>
+</html>

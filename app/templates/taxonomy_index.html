@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>{{ title }} ({{ items|length }})</h1>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+{% if err %}
+<div class="alert alert-error">{{ err }}</div>
+{% endif %}
+
+{% if items %}
+<div class="panel taxonomy-list">
+    {% for item in items %}
+    <div class="taxonomy-row">
+        <div class="taxonomy-name">
+            <a href="/{{ kind }}/{{ item.id }}">{{ item.name }}</a>
+            <span class="chip">{{ item.video_count }} video{{ "" if item.video_count == 1 else "s" }}</span>
+        </div>
+
+        <div class="taxonomy-actions">
+            <form method="post" action="/{{ kind }}/{{ item.id }}/rename" class="inline-form">
+                <input type="text" name="new_name" value="{{ item.name }}" aria-label="New name" required>
+                <button type="submit" class="btn btn-sm">Rename</button>
+            </form>
+
+            {% if items|length > 1 %}
+            <form
+                method="post"
+                action="/{{ kind }}/{{ item.id }}/merge"
+                class="inline-form"
+                onsubmit="return confirm('Merge {{ item.name }} into the selected {{ singular|lower }}?');"
+            >
+                <select name="target_id" required>
+                    <option value="">Merge into...</option>
+                    {% for other in items if other.id != item.id %}
+                    <option value="{{ other.id }}">{{ other.name }} ({{ other.video_count }})</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="btn btn-sm">Merge</button>
+            </form>
+            {% endif %}
+
+            <form
+                method="post"
+                action="/{{ kind }}/{{ item.id }}/delete"
+                class="inline-form"
+                onsubmit="return confirm('Delete {{ singular|lower }} {{ item.name }}? Your videos will remain in the library.');"
+            >
+                <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+            </form>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p>No {{ title|lower }} yet. Add a video with {{ title|lower }} to see them here.</p>
+    <a href="/add" class="btn btn-primary">+ Add Video</a>
+</div>
+{% endif %}
+{% endblock %}

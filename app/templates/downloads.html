@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Downloads – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Downloads</h1>
+        <span class="help-text">
+            Folder: <code>{{ download_dir }}</code> · Free disk space:
+            <strong>{{ disk.free_gb }} GB</strong> of {{ disk.total_gb }} GB
+        </span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <form method="post" action="/downloads/open-folder" style="margin:0;">
+            <button type="submit" class="btn">Open Folder</button>
+        </form>
+        <a href="/" class="btn">Back to Library</a>
+    </div>
+</div>
+
+{% if disk.low_space %}
+<div class="alert alert-warning">
+    <strong>Low disk space:</strong> Only {{ disk.free_gb }} GB free on the download drive.
+</div>
+{% endif %}
+
+{% if not has_ffmpeg %}
+<div class="alert alert-warning">
+    <strong>ffmpeg is not installed.</strong> Merging separate high-quality video+audio streams requires ffmpeg.
+    Open Command Prompt or PowerShell and run: <code>winget install ffmpeg</code> (or download from ffmpeg.org and add to PATH), then restart the app.
+</div>
+{% endif %}
+
+{% include "partials/downloads_list.html" %}
+
+<div class="panel">
+    <h2 style="margin-top:0;">Downloaded Files ({{ downloaded_videos|length }})</h2>
+    {% if downloaded_videos %}
+    <div class="bulk-items-list">
+        {% for v in downloaded_videos %}
+        <div class="bulk-item-row">
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:600;">{{ v.title }}</div>
+                <div class="help-text">
+                    {{ v.file_name }}
+                    {% if v.download_quality %} · {{ v.download_quality }}{% endif %}
+                    {% if v.file_size %} · {{ v.file_size }}{% endif %}
+                    {% if not v.file_exists %} · <span style="color:var(--danger);">File missing on disk</span>{% endif %}
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:0.45rem; flex-shrink:0;">
+                {% if v.file_exists %}
+                <a href="/videos/{{ v.id }}/play" class="btn btn-sm btn-primary">Play</a>
+                <form method="post" action="/videos/{{ v.id }}/open-local" style="margin:0;">
+                    <button type="submit" class="btn btn-sm">Open Player</button>
+                </form>
+                {% endif %}
+                <form method="post" action="/videos/{{ v.id }}/delete-local" style="margin:0;" onsubmit="return confirm('Delete this downloaded file from disk?');">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete file</button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="help-text" style="margin:0;">No downloaded video files saved yet.</p>
+    {% endif %}
+</div>
+{% endblock %}

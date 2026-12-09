@@ -1,0 +1,111 @@
+<div class="results-bar">
+    <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+        <span class="help-text">Showing {{ videos|length }} of {{ total }} video{{ "" if total == 1 else "s" }}</span>
+        {% if videos %}
+        <button type="button" id="toggle-select-btn" class="btn btn-sm">Select</button>
+        <span id="select-mode-tools" style="display:none; align-items:center; gap:0.6rem; flex-wrap:wrap;">
+            <button type="button" id="select-all-page-btn" class="btn btn-sm">Select all on page</button>
+            {% if pagination_base == "/" %}
+            <label class="checkbox-label" style="font-size:0.85rem;">
+                <input type="checkbox" id="select-all-filter-cb" data-total="{{ total }}">
+                Select all {{ total }} in current filter
+            </label>
+            {% endif %}
+            <span class="help-text">(Tip: Shift+Click to select a range)</span>
+        </span>
+        {% endif %}
+    </div>
+    {% if total_pages > 1 %}
+    <span class="help-text">Page {{ page }} of {{ total_pages }}</span>
+    {% endif %}
+</div>
+
+{% if videos %}
+<div class="video-grid">
+    {% for video in videos %}
+        {% include "partials/video_card.html" %}
+    {% endfor %}
+</div>
+
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="Pagination">
+    {% if page > 1 %}
+    <button
+        type="button"
+        class="btn btn-sm"
+        hx-get="{{ pagination_base }}?page={{ page - 1 }}"
+        hx-target="#video-grid-section"
+        hx-swap="innerHTML"
+        hx-push-url="true"
+        {% if pagination_base == "/" %}hx-include="#filter-form"{% endif %}
+    >← Previous</button>
+    {% else %}
+    <button type="button" class="btn btn-sm" disabled>← Previous</button>
+    {% endif %}
+
+    <span class="help-text">Page {{ page }} of {{ total_pages }}</span>
+
+    {% if page < total_pages %}
+    <button
+        type="button"
+        class="btn btn-sm"
+        hx-get="{{ pagination_base }}?page={{ page + 1 }}"
+        hx-target="#video-grid-section"
+        hx-swap="innerHTML"
+        hx-push-url="true"
+        {% if pagination_base == "/" %}hx-include="#filter-form"{% endif %}
+    >Next →</button>
+    {% else %}
+    <button type="button" class="btn btn-sm" disabled>Next →</button>
+    {% endif %}
+</nav>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+    <p>No videos match your current filters.</p>
+    <a href="/add" class="btn btn-primary">+ Add Video</a>
+</div>
+{% endif %}
+
+{% if videos %}
+<form id="bulk-action-bar" class="bulk-action-bar" method="post" action="/videos/bulk" style="display:none;">
+    <input type="hidden" name="action" value="">
+    <input type="hidden" name="select_all_filter" id="bulk-select-all-filter-input" value="">
+    <input type="hidden" name="q" value="{{ q or '' }}">
+    <input type="hidden" name="performer" value="{{ performer or '' }}">
+    <input type="hidden" name="tag" value="{{ tag or '' }}">
+    <input type="hidden" name="site" value="{{ site or '' }}">
+    <input type="hidden" name="favorites" value="{{ '1' if favorites_only else '' }}">
+    <input type="hidden" name="watched" value="{{ watched or 'all' }}">
+    <input type="hidden" name="next_url" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+    <div id="bulk-hidden-ids"></div>
+
+    <strong id="bulk-selected-count">0 selected</strong>
+
+    <div class="bulk-bar-group">
+        <input type="text" name="value" placeholder="Tag or performer name..." style="width:180px; padding:0.32rem 0.55rem; font-size:0.85rem;">
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'add_tag')">+ Tag</button>
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'remove_tag')">- Tag</button>
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'add_performer')">+ Performer</button>
+    </div>
+
+    <div class="bulk-bar-group">
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'watched')">Watched</button>
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'unwatched')">Unwatched</button>
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'favorite')">♥ Favorite</button>
+        <button type="submit" class="btn btn-sm" onclick="return confirmBulkAction(this.form, 'unfavorite')">Unfavorite</button>
+        <button type="submit" class="btn btn-sm btn-primary" onclick="return confirmBulkAction(this.form, 'download')">Download</button>
+        <button type="submit" class="btn btn-sm" formaction="/links/check">Check Links</button>
+    </div>
+
+    <div class="bulk-bar-group">
+        <label class="checkbox-label" style="font-size:0.8rem;" title="Only applies if you downloaded local video files">
+            <input type="checkbox" name="delete_local_file" value="1">
+            Also delete local file
+        </label>
+        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirmBulkAction(this.form, 'delete')">Delete</button>
+        <button type="button" id="bulk-cancel-btn" class="btn btn-sm">Cancel</button>
+    </div>
+</form>
+{% endif %}

@@ -1,0 +1,55 @@
+<div
+    id="bulk-status-panel"
+    class="panel"
+    {% if not job.is_finished %}
+    hx-get="/bulk-add/{{ job.job_id }}/status"
+    hx-trigger="every 1s"
+    hx-swap="outerHTML"
+    {% endif %}
+>
+    <div class="bulk-summary">
+        <span class="chip">Total: <strong>{{ job.total }}</strong></span>
+        <span class="chip" style="color:var(--success);">Saved: <strong>{{ job.done_count }}</strong></span>
+        <span class="chip" style="color:var(--danger);">Failed: <strong>{{ job.failed_count }}</strong></span>
+        <span class="chip" style="color:var(--warning);">Skipped: <strong>{{ job.skipped_count }}</strong></span>
+        {% if not job.is_finished %}
+        <span class="chip">Remaining: <strong>{{ job.pending_count }}</strong> (processing...)</span>
+        {% else %}
+        <span class="chip" style="color:var(--success);">Batch finished</span>
+        {% endif %}
+    </div>
+
+    <div class="bulk-items-list">
+        {% for item in job.items %}
+        <div class="bulk-item-row">
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:600; word-break:break-all;">
+                    {{ item.title or item.url }}
+                </div>
+                {% if item.title %}
+                <div class="help-text" style="word-break:break-all;">{{ item.url }}</div>
+                {% endif %}
+                {% if item.error %}
+                <div class="help-text" style="color:{% if item.status == 'failed' %}#fecdd3{% else %}#fde68a{% endif %};">
+                    {{ item.error }}
+                </div>
+                {% endif %}
+            </div>
+
+            <div style="display:flex; align-items:center; gap:0.5rem; flex-shrink:0;">
+                <span class="status-pill status-{{ item.status }}">{{ item.status|capitalize }}</span>
+                {% if item.status == 'failed' %}
+                <button
+                    type="button"
+                    class="btn btn-sm"
+                    hx-post="/bulk-add/{{ job.job_id }}/retry/{{ item.index }}"
+                    hx-target="#bulk-status-panel"
+                    hx-swap="outerHTML"
+                >Retry</button>
+                <a href="/add?url={{ item.url|urlencode }}" class="btn btn-sm btn-primary">Add manually</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>

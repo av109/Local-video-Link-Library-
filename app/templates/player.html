@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}Play: {{ video.title }} – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ video.title }}</h1>
+        <span class="help-text">Local file ({{ video.download_quality or 'Saved' }})</span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <form method="post" action="/videos/{{ video.id }}/open-local" style="margin:0;">
+            <button type="submit" class="btn">Open with default player</button>
+        </form>
+        <a href="/" class="btn">Back to Library</a>
+    </div>
+</div>
+
+<div class="panel">
+    <video controls autoplay style="width:100%; max-height:75vh; border-radius:8px; background:#000;">
+        <source src="/videos/{{ video.id }}/stream">
+        Your browser cannot play this video format inline.
+    </video>
+    <p class="help-text" style="margin-top:0.75rem; margin-bottom:0;">
+        If the browser cannot play this format (e.g. MKV/HEVC), click <strong>Open with default player</strong> above.
+    </p>
+</div>
+{% endblock %}

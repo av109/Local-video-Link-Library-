@@ -1,0 +1,115 @@
+<article class="video-card" id="video-card-{{ video.id }}">
+    <div class="card-thumb-wrap">
+        <input
+            type="checkbox"
+            class="card-select-cb"
+            value="{{ video.id }}"
+            aria-label="Select {{ video.title }}"
+        >
+        <a href="/go/{{ video.id }}" target="_blank" rel="noopener noreferrer" style="display:block; width:100%; height:100%;">
+            {% if video.thumbnail_path %}
+            <img src="/thumbs/{{ video.thumbnail_path }}" alt="{{ video.title }}" class="card-thumb" width="480" height="270" loading="lazy">
+            {% else %}
+            <div class="card-thumb-empty">No Thumbnail</div>
+            {% endif %}
+
+            {% if video.favorite %}
+            <span class="fav-badge" title="Favorite">♥</span>
+            {% endif %}
+
+            {% if video.watched %}
+            <span class="watched-badge" title="Watched">Watched</span>
+            {% endif %}
+
+            {% if video.link_status == 'dead' %}
+            <span class="dead-badge" title="Dead link">Dead link</span>
+            {% endif %}
+
+            {% if video.local_path %}
+            <span class="local-badge" title="Downloaded locally">Local</span>
+            {% endif %}
+
+            {% if video.duration %}
+            <span class="duration-badge">{{ video.duration }}</span>
+            {% endif %}
+        </a>
+    </div>
+    <div class="card-body">
+        <a href="/go/{{ video.id }}" target="_blank" rel="noopener noreferrer" class="card-title" title="{{ video.title }}">
+            {{ video.title }}
+        </a>
+        <div class="card-meta">
+            <span>
+                {{ video.site }}{% if video.watch_count %} · {{ video.watch_count }} view{{ "" if video.watch_count == 1 else "s" }}{% endif %}
+                {% if video.sources|length > 1 %}
+                <details class="sources-details">
+                    <summary class="sources-badge">{{ video.sources|length }} sources</summary>
+                    <div class="sources-menu">
+                        {% for src in video.sources %}
+                        <a href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.site or 'Source' }}{% if src.is_primary %} (primary){% endif %}</a>
+                        {% endfor %}
+                    </div>
+                </details>
+                {% endif %}
+            </span>
+            <span class="rating-stars">{% if video.rating %}{{ "★" * video.rating }}{{ "☆" * (5 - video.rating) }}{% endif %}</span>
+        </div>
+        {% if video.performers or video.tags %}
+        <div class="chip-row">
+            {% for p in video.performers %}
+            <a href="/performers/{{ p.id }}" class="chip chip-performer">{{ p.name }}</a>
+            {% endfor %}
+            {% for t in video.tags %}
+            <a href="/tags/{{ t.id }}" class="chip chip-tag">#{{ t.name }}</a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="card-actions">
+        <button
+            type="button"
+            class="card-action-btn {% if video.favorite %}is-fav{% endif %}"
+            title="{% if video.favorite %}Remove from favorites{% else %}Add to favorites{% endif %}"
+            hx-post="/videos/{{ video.id }}/toggle-favorite"
+            hx-target="closest article"
+            hx-swap="outerHTML"
+        >♥</button>
+        <button
+            type="button"
+            class="card-action-btn {% if video.watched %}is-watched{% endif %}"
+            title="{% if video.watched %}Mark unwatched{% else %}Mark watched{% endif %}"
+            hx-post="/videos/{{ video.id }}/toggle-watched"
+            hx-target="closest article"
+            hx-swap="outerHTML"
+        >{% if video.watched %}✓ Watched{% else %}Mark watched{% endif %}</button>
+        <a href="/videos/{{ video.id }}/edit" class="card-action-btn">Edit</a>
+        {% if video.local_path %}
+        <a href="/videos/{{ video.id }}/play" class="card-action-btn is-watched">Play</a>
+        {% endif %}
+        <button
+            type="button"
+            class="card-action-btn"
+            hx-get="/videos/{{ video.id }}/formats"
+            hx-target="#modal-container"
+            hx-swap="innerHTML"
+        >Download</button>
+        {% if video.link_status == 'dead' %}
+        <a href="https://duckduckgo.com/?q={{ video.title|urlencode }}" target="_blank" rel="noopener noreferrer" class="card-action-btn">Find</a>
+        <button
+            type="button"
+            class="card-action-btn"
+            hx-post="/videos/{{ video.id }}/mark-ok"
+            hx-target="closest article"
+            hx-swap="outerHTML"
+        >Keep</button>
+        {% endif %}
+        <button
+            type="button"
+            class="card-action-btn card-action-danger"
+            hx-post="/videos/{{ video.id }}/delete"
+            hx-target="closest article"
+            hx-swap="outerHTML"
+            hx-confirm="Delete '{{ video.title }}' from your library?"
+        >Delete</button>
+    </div>
+</article>

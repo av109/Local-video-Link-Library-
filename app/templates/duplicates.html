@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+
+{% block title %}Find Duplicates – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Possible Duplicates ({{ pairs|length }})</h1>
+        <span class="help-text">Grouped by title similarity, duration (±3s), and shared performers.</span>
+    </div>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+
+{% if msg %}
+<div class="alert alert-success">{{ msg }}</div>
+{% endif %}
+
+{% if pairs %}
+<div style="display:flex; flex-direction:column; gap:1.25rem;">
+    {% for pair in pairs %}
+    <div class="panel">
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+            <div>
+                <span class="chip" style="color:var(--warning); border-color:rgba(245,158,11,0.5);">
+                    Match Score: <strong>{{ pair.score }}%</strong>
+                </span>
+                {% for r in pair.reasons %}
+                <span class="chip">{{ r }}</span>
+                {% endfor %}
+            </div>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <form method="post" action="/duplicates/ignore" style="margin:0;">
+                    <input type="hidden" name="id_a" value="{{ pair.v1.id }}">
+                    <input type="hidden" name="id_b" value="{{ pair.v2.id }}">
+                    <button type="submit" class="btn btn-sm">Not a duplicate</button>
+                </form>
+                <button type="button" class="btn btn-sm" onclick="this.closest('.panel').style.display='none'">Keep both</button>
+            </div>
+        </div>
+
+        <div class="dup-compare-grid">
+            {% for v, other in [(pair.v1, pair.v2), (pair.v2, pair.v1)] %}
+            <div class="dup-side">
+                <div style="display:flex; gap:0.85rem; align-items:flex-start;">
+                    {% if v.thumbnail_path %}
+                    <img src="/thumbs/{{ v.thumbnail_path }}" alt="{{ v.title }}" class="thumb-preview-img" style="width:160px;" width="160" height="90">
+                    {% else %}
+                    <div class="thumb-placeholder" style="width:160px;">No thumb</div>
+                    {% endif %}
+                    <div style="min-width:0; flex:1;">
+                        <a href="{{ v.url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600; display:block; margin-bottom:0.25rem;">{{ v.title }}</a>
+                        <div class="help-text">
+                            {{ v.site }}
+                            {% if v.duration %} · {{ v.duration }}{% endif %}
+                            {% if v.rating %} · {{ v.rating }}★{% endif %}
+                            · {{ v.watch_count }} view(s)
+                        </div>
+                        <div class="chip-row" style="margin-top:0.4rem;">
+                            {% for p in v.performers %}<span class="chip">{{ p.name }}</span>{% endfor %}
+                            {% for t in v.tags %}<span class="chip">#{{ t.name }}</span>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+                <form method="post" action="/duplicates/merge" style="margin-top:0.85rem;">
+                    <input type="hidden" name="keep_id" value="{{ v.id }}">
+                    <input type="hidden" name="drop_id" value="{{ other.id }}">
+                    <button type="submit" class="btn btn-primary btn-sm">Keep this &amp; merge other URL</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <p>No likely duplicates found in your library.</p>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+{% endif %}
+{% endblock %}

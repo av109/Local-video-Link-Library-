@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Video – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Edit Video</h1>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+
+<div class="panel">
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/videos/{{ video.id }}/edit" enctype="multipart/form-data">
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label for="save-url-input">Video URL *</label>
+                <input type="url" id="save-url-input" name="url" value="{{ video.url }}" required>
+            </div>
+
+            <div class="form-group full-width">
+                <label for="title-input">Title *</label>
+                <input type="text" id="title-input" name="title" value="{{ video.title }}" required>
+            </div>
+
+            <div class="form-group full-width">
+                <label>Thumbnail</label>
+                <div class="thumb-preview-box">
+                    <img
+                        id="thumbnail-preview-img"
+                        src="{% if video.thumbnail_path %}/thumbs/{{ video.thumbnail_path }}{% endif %}"
+                        alt="Thumbnail preview"
+                        class="thumb-preview-img"
+                        style="display: {% if video.thumbnail_path %}block{% else %}none{% endif %};"
+                    >
+                    <div
+                        id="thumbnail-placeholder"
+                        class="thumb-placeholder"
+                        style="display: {% if video.thumbnail_path %}none{% else %}flex{% endif %};"
+                    >
+                        No thumbnail
+                    </div>
+                    <div style="flex:1; min-width:240px; display:flex; flex-direction:column; gap:0.6rem;">
+                        <div>
+                            <label for="thumbnail-url-input">Replace with Thumbnail URL</label>
+                            <input type="url" id="thumbnail-url-input" name="thumbnail_url" placeholder="https://.../thumb.jpg">
+                        </div>
+                        <div>
+                            <label for="thumbnail-file-input">Or upload a new image file</label>
+                            <input type="file" id="thumbnail-file-input" name="thumbnail_file" accept="image/*">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="performers-input">Performers</label>
+                <input type="text" id="performers-input" name="performers" value="{{ performers_str }}" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="tags-input">Tags / Categories</label>
+                <input type="text" id="tags-input" name="tags" value="{{ tags_str }}" autocomplete="off">
+            </div>
+
+            <div class="form-group">
+                <label for="duration-input">Duration</label>
+                <input type="text" id="duration-input" name="duration" value="{{ video.duration }}">
+            </div>
+
+            <div class="form-group">
+                <label for="rating-input">Rating (0-5)</label>
+                <select id="rating-input" name="rating">
+                    {% for r in range(0, 6) %}
+                    <option value="{{ r }}" {% if video.rating == r %}selected{% endif %}>
+                        {% if r == 0 %}0 - Unrated{% else %}{{ r }} {{ "★" * r }}{% endif %}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="favorite" value="1" {% if video.favorite %}checked{% endif %}>
+                    Favorite
+                </label>
+            </div>
+
+            <div class="form-group">
+                <label class="checkbox-label">
+                    <input type="checkbox" name="watched" value="1" {% if video.watched %}checked{% endif %}>
+                    Watched ({{ video.watch_count }} view{{ "" if video.watch_count == 1 else "s" }})
+                </label>
+            </div>
+
+            <div class="form-group full-width">
+                <label for="notes-input">Notes</label>
+                <textarea id="notes-input" name="notes" rows="3">{{ video.notes }}</textarea>
+            </div>
+        </div>
+
+        <div style="margin-top:1.25rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.75rem;">
+            <div style="display:flex; gap:0.75rem;">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <a href="/" class="btn">Cancel</a>
+            </div>
+        </div>
+    </form>
+
+    <form
+        method="post"
+        action="/videos/{{ video.id }}/delete"
+        style="margin-top:1rem; padding-top:1rem; border-top:1px solid var(--border);"
+        onsubmit="return confirm('Delete this video from your library?');"
+    >
+        <button type="submit" class="btn btn-danger btn-sm">Delete Video</button>
+    </form>
+</div>
+{% endblock %}

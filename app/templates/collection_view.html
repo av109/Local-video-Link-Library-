@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>{{ page_title }}</h1>
+        <span class="help-text">{{ page_subtitle }}</span>
+    </div>
+    <a href="/" class="btn">All Videos</a>
+</div>
+
+<section id="video-grid-section">
+    {% include "partials/video_grid.html" %}
+</section>
+{% endblock %}

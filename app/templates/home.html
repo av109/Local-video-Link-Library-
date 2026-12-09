@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Library – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Video Library</h1>
+    <a href="/add" class="btn btn-primary">+ Add Video</a>
+</div>
+
+{% if added %}
+<div class="alert alert-success">
+    Video saved to your library!
+</div>
+{% endif %}
+
+<form
+    id="filter-form"
+    class="panel filter-bar"
+    hx-get="/"
+    hx-target="#video-grid-section"
+    hx-swap="innerHTML"
+    hx-push-url="true"
+    hx-trigger="change, submit, keyup changed delay:300ms from:#search-input"
+>
+    <div class="filter-grid">
+        <div class="form-group">
+            <label for="search-input">Search</label>
+            <input
+                type="text"
+                id="search-input"
+                name="q"
+                value="{{ q }}"
+                placeholder="Title, notes, performer, tag..."
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="filter-performer">Performer</label>
+            <select id="filter-performer" name="performer">
+                <option value="">All performers</option>
+                {% for p in filter_options.performers %}
+                <option value="{{ p }}" {% if performer == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-tag">Tag</label>
+            <select id="filter-tag" name="tag">
+                <option value="">All tags</option>
+                {% for t in filter_options.tags %}
+                <option value="{{ t }}" {% if tag == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-site">Site</label>
+            <select id="filter-site" name="site">
+                <option value="">All sites</option>
+                {% for s in filter_options.sites %}
+                <option value="{{ s }}" {% if site == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-watched">Status</label>
+            <select id="filter-watched" name="watched">
+                <option value="all" {% if watched == "all" %}selected{% endif %}>All videos</option>
+                <option value="unwatched" {% if watched == "unwatched" %}selected{% endif %}>Unwatched only</option>
+                <option value="watched" {% if watched == "watched" %}selected{% endif %}>Watched only</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-sort">Sort by</label>
+            <select id="filter-sort" name="sort">
+                <option value="newest" {% if sort == "newest" %}selected{% endif %}>Newest first</option>
+                <option value="rating" {% if sort == "rating" %}selected{% endif %}>Highest rated</option>
+                <option value="most_watched" {% if sort == "most_watched" %}selected{% endif %}>Most watched</option>
+                <option value="random" {% if sort == "random" %}selected{% endif %}>Random</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="filter-link-status">Link Status</label>
+            <select id="filter-link-status" name="link_status">
+                <option value="" {% if link_status == "" %}selected{% endif %}>All links</option>
+                <option value="dead" {% if link_status == "dead" %}selected{% endif %}>Dead links</option>
+                <option value="blocked" {% if link_status == "blocked" %}selected{% endif %}>Blocked</option>
+                <option value="error" {% if link_status == "error" %}selected{% endif %}>Error</option>
+                <option value="ok" {% if link_status == "ok" %}selected{% endif %}>OK</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="filter-actions">
+        <label class="checkbox-label">
+            <input type="checkbox" name="favorites" value="1" {% if favorites_only %}checked{% endif %}>
+            Favorites only
+        </label>
+        <a href="/" class="btn btn-sm">Reset filters</a>
+    </div>
+</form>
+
+<section id="video-grid-section">
+    {% include "partials/video_grid.html" %}
+</section>
+{% endblock %}

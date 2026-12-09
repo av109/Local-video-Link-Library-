@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Link Notes</title>
+  <style>
+    body { width: 360px; margin: 0; padding: 14px; font-family: system-ui, sans-serif; background: #0f1117; color: #e6e9f0; font-size: 13px; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .header h1 { font-size: 15px; margin: 0; }
+    .link-btn { color: #6c8cff; background: none; border: none; cursor: pointer; font-size: 12px; padding: 0; }
+    label { display: block; font-size: 12px; color: #9aa3b2; margin: 8px 0 3px; }
+    input[type="text"], input[type="url"], select, textarea {
+      width: 100%; box-sizing: border-box; padding: 6px 8px; border-radius: 6px;
+      border: 1px solid #2a2f3d; background: #181b23; color: #e6e9f0; font-family: inherit; font-size: 13px;
+    }
+    .thumb-wrap { display: flex; gap: 10px; align-items: center; margin-top: 6px; }
+    .thumb-img { width: 112px; height: 63px; object-fit: cover; border-radius: 6px; border: 1px solid #2a2f3d; background: #181b23; }
+    .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+    .btn { flex: 1; padding: 7px 10px; border-radius: 6px; border: 1px solid #2a2f3d; background: #181b23; color: #e6e9f0; font-weight: 600; cursor: pointer; font-size: 12px; }
+    .btn-primary { background: #6c8cff; border-color: #6c8cff; color: #fff; }
+    .alert { padding: 7px 9px; border-radius: 6px; margin-bottom: 8px; font-size: 12px; }
+    .alert-warn { background: rgba(245, 158, 11, 0.15); border: 1px solid rgba(245, 158, 11, 0.5); color: #fde68a; }
+    .alert-ok { background: rgba(56, 211, 153, 0.15); border: 1px solid rgba(56, 211, 153, 0.5); color: #a7f3d0; }
+    .alert-err { background: rgba(255, 92, 119, 0.15); border: 1px solid rgba(255, 92, 119, 0.5); color: #fecdd3; }
+    .ac-wrap { position: relative; }
+    .ac-list { position: absolute; left: 0; right: 0; top: 100%; background: #181b23; border: 1px solid #2a2f3d; border-radius: 6px; max-height: 110px; overflow-y: auto; z-index: 20; display: none; }
+    .ac-item { padding: 5px 8px; cursor: pointer; }
+    .ac-item:hover { background: #262b38; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>Link Notes</h1>
+    <button id="openOptions" class="link-btn">Settings</button>
+  </div>
+
+  <div id="banner" style="display:none;" class="alert"></div>
+  <div id="dupBanner" style="display:none;" class="alert alert-warn"></div>
+
+  <form id="saveForm">
+    <label for="title">Title</label>
+    <input type="text" id="title" required>
+
+    <div class="thumb-wrap">
+      <img id="thumbPreview" class="thumb-img" alt="Preview" style="display:none;">
+      <div style="flex:1;">
+        <label for="thumbUrl" style="margin-top:0;">Thumbnail URL</label>
+        <input type="url" id="thumbUrl" placeholder="Auto-detected or capture tab">
+        <button type="button" id="captureTabBtn" class="btn" style="margin-top:5px; padding:4px 8px; font-size:11px;">Capture from Tab</button>
+      </div>
+    </div>
+
+    <div class="ac-wrap">
+      <label for="performers">Performers</label>
+      <input type="text" id="performers" placeholder="Comma-separated" autocomplete="off">
+      <div id="perfAc" class="ac-list"></div>
+    </div>
+
+    <div class="ac-wrap">
+      <label for="tags">Tags</label>
+      <input type="text" id="tags" placeholder="Comma-separated" autocomplete="off">
+      <div id="tagAc" class="ac-list"></div>
+    </div>
+
+    <div class="row">
+      <div style="flex:1;">
+        <label for="rating">Rating</label>
+        <select id="rating">
+          <option value="0">Unrated</option>
+          <option value="1">1 ★</option>
+          <option value="2">2 ★★</option>
+          <option value="3">3 ★★★</option>
+          <option value="4">4 ★★★★</option>
+          <option value="5">5 ★★★★★</option>
+        </select>
+      </div>
+      <label style="display:flex; align-items:center; gap:5px; margin-top:20px; color:#e6e9f0; cursor:pointer;">
+        <input type="checkbox" id="favorite"> Favorite
+      </label>
+    </div>
+
+    <label for="notes">Notes</label>
+    <textarea id="notes" rows="2"></textarea>
+
+    <div class="row" style="margin-top:10px;">
+      <button type="submit" id="saveBtn" class="btn btn-primary">Save</button>
+      <button type="button" id="saveDownloadBtn" class="btn">Save + Download</button>
+    </div>
+    <div class="row">
+      <button type="button" id="bulkPageBtn" class="btn">Save all video links on this page</button>
+    </div>
+  </form>
+
+  <script src="popup.js"></script>
+</body>
+</html>

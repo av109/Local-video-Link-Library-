@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Add Progress – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Bulk Add Progress</h1>
+    <div style="display:flex; gap:0.5rem;">
+        <a href="/bulk-add" class="btn">New Batch</a>
+        <a href="/" class="btn btn-primary">Go to Library</a>
+    </div>
+</div>
+
+{% include "partials/bulk_status.html" %}
+{% endblock %}

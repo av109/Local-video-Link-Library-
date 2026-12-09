@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Bulk Add – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Bulk Add Videos</h1>
+    <a href="/" class="btn">Back to Library</a>
+</div>
+
+<div class="panel">
+    {% if error %}
+    <div class="alert alert-error">{{ error }}</div>
+    {% endif %}
+
+    <p class="help-text" style="margin-top:0;">
+        Paste multiple video URLs (one per line). Blank lines, duplicates in your list, and links already in your library are skipped automatically.
+    </p>
+
+    <form method="post" action="/bulk-add">
+        <div class="form-grid" style="margin-bottom:1rem;">
+            <div class="form-group">
+                <label for="performers-input">Apply Performers to All (optional)</label>
+                <input
+                    type="text"
+                    id="performers-input"
+                    name="performers"
+                    value="{{ performers }}"
+                    placeholder="Comma-separated, e.g. Alice, Bob"
+                    autocomplete="off"
+                >
+            </div>
+            <div class="form-group">
+                <label for="tags-input">Apply Tags to All (optional)</label>
+                <input
+                    type="text"
+                    id="tags-input"
+                    name="tags"
+                    value="{{ tags }}"
+                    placeholder="Comma-separated, e.g. tutorial, 4k"
+                    autocomplete="off"
+                >
+            </div>
+            <div class="form-group full-width">
+                <label for="bulk-urls">Video URLs (one per line)</label>
+                <textarea
+                    id="bulk-urls"
+                    name="urls"
+                    rows="12"
+                    placeholder="https://example.com/video-1&#10;https://example.com/video-2"
+                    required
+                >{{ urls }}</textarea>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">Start Bulk Add</button>
+    </form>
+</div>
+{% endblock %}

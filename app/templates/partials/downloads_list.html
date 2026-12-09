@@ -1,0 +1,58 @@
+{% set has_active = tasks|selectattr("status", "in", ["queued", "downloading"])|list|length > 0 %}
+<div
+    id="downloads-list-panel"
+    class="panel"
+    {% if has_active %}
+    hx-get="/downloads/status"
+    hx-trigger="every 1s"
+    hx-swap="outerHTML"
+    {% endif %}
+>
+    {% if tasks %}
+    <div class="bulk-items-list">
+        {% for t in tasks %}
+        <div class="bulk-item-row">
+            <div style="min-width:0; flex:1;">
+                <div style="font-weight:600;">{{ t.title }}</div>
+                <div class="help-text">
+                    Quality: {{ t.quality }}
+                    {% if t.speed %} · {{ t.speed }}{% endif %}
+                    {% if t.eta %} · ETA {{ t.eta }}{% endif %}
+                </div>
+                {% if t.status in ("queued", "downloading") %}
+                <div class="progress-track">
+                    <div class="progress-fill" style="width: {{ t.progress_pct }}%;"></div>
+                </div>
+                <span class="help-text">{{ t.progress_pct }}%</span>
+                {% endif %}
+                {% if t.error %}
+                <div class="help-text" style="color:#fecdd3;">{{ t.error }}</div>
+                {% endif %}
+            </div>
+
+            <div style="display:flex; align-items:center; gap:0.45rem; flex-shrink:0;">
+                <span class="status-pill status-{{ 'done' if t.status == 'done' else ('failed' if t.status in ('error','cancelled') else 'processing') }}">
+                    {{ t.status|capitalize }}
+                </span>
+                {% if t.status in ("queued", "downloading") %}
+                <form method="post" action="/downloads/{{ t.task_id }}/cancel" style="margin:0;">
+                    <button type="submit" class="btn btn-sm">Cancel</button>
+                </form>
+                {% elif t.status in ("error", "cancelled") %}
+                <form method="post" action="/downloads/{{ t.task_id }}/retry" style="margin:0;">
+                    <button type="submit" class="btn btn-sm">Retry</button>
+                </form>
+                {% elif t.status == "done" %}
+                <a href="/videos/{{ t.video_id }}/play" class="btn btn-sm btn-primary">Play</a>
+                <form method="post" action="/videos/{{ t.video_id }}/delete-local" style="margin:0;" onsubmit="return confirm('Delete downloaded video file from disk?');">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete file</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="help-text" style="margin:0;">No downloads in this session yet. Click <strong>Download</strong> on any video card to start.</p>
+    {% endif %}
+</div>

@@ -1,0 +1,24 @@
+{% if job %}
+<div
+    id="link-check-status"
+    class="panel"
+    {% if not job.is_finished %}
+    hx-get="/links/status?job_id={{ job.job_id }}"
+    hx-trigger="every 1s"
+    hx-swap="outerHTML"
+    {% endif %}
+>
+    <div class="bulk-summary" style="margin-bottom:0;">
+        <span class="chip">Checked: <strong>{{ job.checked }} / {{ job.total }}</strong></span>
+        <span class="chip" style="color:var(--success);">OK: <strong>{{ job.ok_count }}</strong></span>
+        <span class="chip" style="color:var(--danger);">Dead: <strong>{{ job.dead_count }}</strong></span>
+        <span class="chip" style="color:var(--warning);">Blocked: <strong>{{ job.blocked_count }}</strong></span>
+        <span class="chip">Error: <strong>{{ job.error_count }}</strong></span>
+        {% if job.is_finished %}
+        <span class="chip" style="color:var(--success);">Check complete</span>
+        {% else %}
+        <span class="chip">Checking in background...</span>
+        {% endif %}
+    </div>
+</div>
+{% endif %}

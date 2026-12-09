@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Dead Links – Video Library{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Dead Links ({{ total }})</h1>
+        <span class="help-text">Links are only marked dead after 2 failed checks on different days. Nothing is ever auto-deleted.</span>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+        <button
+            type="button"
+            class="btn btn-primary"
+            hx-post="/links/check"
+            hx-target="#link-check-container"
+            hx-swap="innerHTML"
+        >Check All Links Now</button>
+        <a href="/" class="btn">Back to Library</a>
+    </div>
+</div>
+
+<div id="link-check-container">
+    {% include "partials/link_check_status.html" %}
+</div>
+
+<section id="video-grid-section">
+    {% include "partials/video_grid.html" %}
+</section>
+{% endblock %}

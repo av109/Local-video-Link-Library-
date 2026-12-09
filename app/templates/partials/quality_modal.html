@@ -1,0 +1,38 @@
+<div class="modal-backdrop" onclick="if(event.target===this) document.getElementById('modal-container').innerHTML=''">
+    <div class="modal-box panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.85rem;">
+            <h2 style="margin:0; font-size:1.15rem;">Download Video</h2>
+            <button type="button" class="btn btn-sm" onclick="document.getElementById('modal-container').innerHTML=''">✕</button>
+        </div>
+
+        <p style="margin-top:0; font-weight:600;">{{ video.title }}</p>
+
+        {% if not has_ffmpeg %}
+        <div class="alert alert-warning" style="font-size:0.85rem;">
+            <strong>ffmpeg not found:</strong> High-resolution streams that need audio+video merging may fall back to a single stream.
+            Install with <code>winget install ffmpeg</code> and restart the app.
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+        {% else %}
+        <form method="post" action="/videos/{{ video.id }}/download">
+            <div class="form-group" style="margin-bottom:1rem;">
+                <label for="quality-select">Choose Quality</label>
+                <select id="quality-select" name="quality">
+                    {% for opt in options %}
+                    <option value="{{ opt.value }}" {% if default_quality == opt.value %}selected{% endif %}>
+                        {{ opt.label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="display:flex; gap:0.6rem; justify-content:flex-end;">
+                <button type="button" class="btn" onclick="document.getElementById('modal-container').innerHTML=''">Cancel</button>
+                <button type="submit" class="btn btn-primary">Start Download</button>
+            </div>
+        </form>
+        {% endif %}
+    </div>
+</div>

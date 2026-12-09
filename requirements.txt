@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+jinja2>=3.1.4
+requests>=2.32.3
+beautifulsoup4>=4.12.3
+yt-dlp>=2024.10.0
+python-multipart>=0.0.12
+Pillow>=11.0.0
+rapidfuzz>=3.10.0

@@ -1,7 +1,8 @@
 # Local Video Bookmark Library
 
-A private, local-only web app for organizing video links across websites with locally saved thumbnails.
-No cloud services, no accounts, no analytics, and it binds strictly to `127.0.0.1` (only accessible from your PC).
+I built this to keep video links from different sites in one searchable library. The thumbnails and links stay on your computer, and the app listens only on `127.0.0.1`.
+
+On Windows, start with `run.bat`. The Python app starts in `app/main.py`. Look in `app/duplicates.py` and `app/link_checker.py` for library cleanup, or `extension/` for the browser companion.
 
 ## Setup on Windows (Beginner Guide)
 
